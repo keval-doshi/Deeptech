@@ -22,6 +22,7 @@
   if (board) {
     const rowsEl = board.querySelector('[data-board-rows]');
     let rules = null;
+    const BID_UNIT = 100; // rupees; the server enforces the same rule
     let pending = null;
     const set = (sel, html) => { const el = board.querySelector(sel); if (el) el.innerHTML = html; };
     const rankBadge = (p) => `<span class="pr-rank ${crownClass(p)}">${icon('crown', 'pr-crown')}<b>#${p}</b></span>`;
@@ -68,7 +69,7 @@
           <div class="pr-action">
             <div class="pr-bid">
               <div class="input-prefix bid-input"><span>₹</span>
-                <input type="number" inputmode="numeric" min="${p.minimum_next_bid}" max="${rules.max_bid}" step="1" value="${p.minimum_next_bid}"
+                <input type="number" inputmode="numeric" min="${p.minimum_next_bid}" max="${rules.max_bid}" step="${BID_UNIT}" value="${p.minimum_next_bid}"
                        aria-label="Your bid for position ${p.position}"></div>
               <button class="btn btn-primary" type="button" data-place-bid>Bid for #${p.position} ${icon('arrow-right', 'icon-sm')}</button>
             </div>
@@ -171,6 +172,7 @@
       let message = '';
       if (!/^\d+$/.test(raw)) message = 'Enter a whole rupee amount.';
       else if (+raw < min) message = `Minimum is ${inr(min)}.`;
+      else if (+raw % BID_UNIT) message = `Bids must be in multiples of ${inr(BID_UNIT)}.`;
       else if (rules && +raw > rules.max_bid) message = `Maximum is ${inr(rules.max_bid)}.`;
       error.textContent = message;
       row.querySelector('.bid-input').classList.toggle('invalid', !!message);

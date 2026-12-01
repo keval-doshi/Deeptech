@@ -34,7 +34,7 @@
 
     <section id="startups" class="tab-panel" role="tabpanel">
       <div class="table-wrap"><table class="table">
-        <thead><tr><th>Startup</th><th>Category</th><th>Listed</th><th>Proof document</th><th>Status</th><th>Verified</th><th>Investors' pick</th><th></th></tr></thead>
+        <thead><tr><th>Startup</th><th>Category</th><th>Listed</th><th>Proof document</th><th>Status</th><th>Investors' pick</th><th></th></tr></thead>
         <tbody>
         {% for s in startups %}
           <tr>
@@ -43,7 +43,6 @@
             <td>{{ s.created_at|ist('%d %b %Y') }}</td>
             <td>{% if s.proof_document_path %}<a class="card-link" href="{{ url_for('startups.proof_document', startup_id=s.id) }}">{{ icon('download', 'icon-sm') }} {{ s.proof_document_name|truncate(28, True) }}</a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
             <td>{{ status(s.status) }}</td>
-            <td><form method="post" action="{{ url_for('admin.startup_action', startup_id=s.id) }}">{{ csrf() }}<input type="hidden" name="action" value="{{ 'unverify' if s.is_verified else 'verify' }}"><button class="btn btn-sm {{ 'btn-soft' if s.is_verified else 'btn-ghost' }}">{{ 'Verified' if s.is_verified else 'Verify' }}</button></form></td>
             <td><form method="post" action="{{ url_for('admin.startup_action', startup_id=s.id) }}">{{ csrf() }}<input type="hidden" name="action" value="{{ 'unpick' if s.investor_pick else 'pick' }}"><button class="btn btn-sm {{ 'btn-soft' if s.investor_pick else 'btn-ghost' }}">{{ icon('star', 'icon-sm') }} {{ 'Picked' if s.investor_pick else 'Pick' }}</button></form></td>
             <td>{% if s.status == 'published' %}<form method="post" action="{{ url_for('admin.startup_action', startup_id=s.id) }}">{{ csrf() }}<input type="hidden" name="action" value="unpublish"><button class="btn btn-sm btn-ghost" data-confirm="Unpublish {{ s.name }}? It will leave the directory and paid ranking." data-danger>Unpublish</button></form>
                 {% else %}<form method="post" action="{{ url_for('admin.startup_action', startup_id=s.id) }}">{{ csrf() }}<input type="hidden" name="action" value="publish"><button class="btn btn-sm btn-ghost">Publish</button></form>{% endif %}</td>

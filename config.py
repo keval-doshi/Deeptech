@@ -85,9 +85,10 @@ class Config:
 
     # Business details shown on the legal and contact pages
     SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "support@deeptechindia.in")
-    LEGAL_ENTITY_NAME = os.environ.get("LEGAL_ENTITY_NAME", "")
-    LEGAL_ADDRESS = os.environ.get("LEGAL_ADDRESS", "")
-    LEGAL_JURISDICTION = os.environ.get("LEGAL_JURISDICTION", "")
+    LEGAL_ENTITY_NAME = os.environ.get("LEGAL_ENTITY_NAME", "Diginix Technologies India Private Limited")
+    LEGAL_GSTIN = os.environ.get("LEGAL_GSTIN", "08AAECD3578R1ZV")  # for GST invoices; not shown on the site
+    LEGAL_ADDRESS = os.environ.get("LEGAL_ADDRESS", "B 53, Budh Vihar, Alwar, Rajasthan 301001, India")
+    LEGAL_JURISDICTION = os.environ.get("LEGAL_JURISDICTION", "Jaipur, Rajasthan, India")
     GRIEVANCE_OFFICER_NAME = os.environ.get("GRIEVANCE_OFFICER_NAME", "")
     GRIEVANCE_OFFICER_EMAIL = os.environ.get("GRIEVANCE_OFFICER_EMAIL", "")
     # Legal pages show a "draft" notice until a lawyer has approved them.
@@ -138,7 +139,8 @@ class ProductionConfig(Config):
             problems.append("MAIL_SERVER is required: without it, verification and password-reset emails are never sent")
         if not cls.SITE_URL.startswith("https://"):
             problems.append("SITE_URL must be the public https:// address (used in email links and SEO tags)")
-        for name in ("LEGAL_ENTITY_NAME", "LEGAL_ADDRESS", "LEGAL_JURISDICTION", "GRIEVANCE_OFFICER_NAME", "GRIEVANCE_OFFICER_EMAIL"):
+        # The Grievance Officer falls back to the role title and SUPPORT_EMAIL when not named.
+        for name in ("LEGAL_ENTITY_NAME", "LEGAL_ADDRESS", "LEGAL_JURISDICTION"):
             if not getattr(cls, name):
                 problems.append(f"{name} is required: it appears on the legal and contact pages")
         return problems

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}All Deep-Tech Startups in India{% endblock %}
+{% block description %}Browse every Indian deep-tech startup on {{ site_name }}. Search and filter by sector, location and funding status.{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <h1>All startups</h1>
+    <p>Every deep-tech startup listed on {{ site_name }}. Search, filter by sector, location or funding status, and page through the results.</p>
+  </div>
+</section>
+
+<section class="section-sm" id="startups" data-listing data-endpoint="{{ url_for('startups.api_list') }}"
+         data-per-page="20" data-view="rows" data-sync-url="true" aria-labelledby="directory-title">
+  <div class="container">
+    <form class="search-panel" id="search" data-listing-filters role="search" aria-label="Search startups">
+      <div class="search-input">
+        {{ icon('search') }}
+        <label class="sr-only" for="dir-q">Search</label>
+        <input id="dir-q" type="search" name="q" placeholder="Search startups, technology, founders, location…" autocomplete="off">
+      </div>
+      <label class="sr-only" for="dir-category">Category</label>
+      <select id="dir-category" name="category">
+        <option value="">All Categories</option>
+        {% for c in nav_categories %}<option value="{{ c.slug }}">{{ c.name }}</option>{% endfor %}
+      </select>
+      <label class="sr-only" for="dir-location">Location</label>
+      <select id="dir-location" name="location">
+        <option value="">All Locations</option>
+        {% for city in locations %}<option value="{{ city }}">{{ city }}</option>{% endfor %}
+      </select>
+      <label class="sr-only" for="dir-funding">Funding status</label>
+      <select id="dir-funding" name="funding">
+        <option value="">Funding Status</option>
+        <option value="raising">Looking for funds</option>
+        <option value="not_raising">Not raising</option>
+      </select>
+      <span></span>
+      <input type="hidden" name="tab" value="trending">
+    </form>
+
+    <div class="chip-row" role="group" aria-label="Filter by category">
+      <button class="chip active" type="button" data-set-filter="category" data-value="">All</button>
+      {% for c in nav_categories %}
+      <button class="chip" type="button" data-set-filter="category" data-value="{{ c.slug }}">{{ icon(c.icon, 'icon-sm') }} {{ c.name if c.slug != 'ai' else 'AI' }}</button>
+      {% endfor %}
+    </div>
+
+    <div class="board-main">
+      <div class="list-toolbar">
+        <div class="row row-wrap">
+          <h2 id="directory-title">Startups</h2>
+          <div class="tabs pills" role="tablist" aria-label="Lists">
+            <button class="tab" role="tab" aria-selected="true" data-set-filter="tab" data-value="trending">Trending</button>
+            <button class="tab" role="tab" aria-selected="false" data-set-filter="tab" data-value="recent">Recently Added</button>
+            <button class="tab" role="tab" aria-selected="false" data-set-filter="tab" data-value="funded">Most Funded</button>
+            <button class="tab" role="tab" aria-selected="false" data-set-filter="tab" data-value="picks">Investors' Picks</button>
+          </div>
+        </div>
+        <div class="sort-control">
+          <label for="dir-sort">Sort by:</label>
+          <select id="dir-sort" name="sort" data-filter-control>
+            <option value="promoted">Promoted first</option>
+            <option value="trending">Trending</option>
+            <option value="recent">Newest</option>
+            <option value="funded">Most funded</option>
+            <option value="name">Name (A–Z)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="leaderboard" data-listing-results aria-live="polite"></div>
+      <div class="list-footer">
+        <span data-listing-summary></span>
+        <nav class="pagination" data-listing-pagination aria-label="Pagination"></nav>
+      </div>
+      <p class="text-subtle text-xs mt-2">{{ icon('info', 'icon-sm') }} Startups marked “Promoted” hold a paid ranking position. Placement does not imply endorsement.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/search.js') }}"></script>{% endblock %}

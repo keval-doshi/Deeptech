@@ -1,28 +1,21 @@
 {% extends "legal/_layout.html" %}
-{% block title %}Refund Policy{% endblock %}
+{% block title %}Cancellation &amp; Refund Policy{% endblock %}
 {% block legal %}
 <p>This policy covers payments for promoted positions on {{ site_name }}, a service provided by {{ entity }}. Listing a startup is free.</p>
 
-<h2>Confirmed bids</h2>
-<p>A bid is confirmed once your payment is captured and your ranking is applied. Confirmed bids are non-refundable, including when:</p>
+<h2>No refunds</h2>
+<p>All payments for promoted positions are final. Once your payment is confirmed, it can't be cancelled or refunded, in full or in part. This includes when:</p>
 <ul>
-  <li>Another startup later outbids you and your position changes.</li>
+  <li>Another startup later outbids you and your position drops or you leave the promoted list.</li>
   <li>You place a higher bid. Each new bid is paid in full and replaces your previous one, and earlier payments don't count towards it.</li>
+  <li>You change your mind, stop using the service or delete your account.</li>
+  <li>We remove or unlist your startup because it broke our <a href="{{ url_for('pages.terms') }}">Terms of Use</a>.</li>
 </ul>
+<p>Please check the position and amount carefully before you pay.</p>
 
-<h2>When no charge is made</h2>
-<p>If a payment fails, or you cancel or leave the checkout before paying, you aren't charged and no ranking is applied. If your bank shows a temporary hold after a failed attempt, it is released by your bank.</p>
+<h2>Cancelling before you pay</h2>
+<p>You can cancel at any time before payment by closing or leaving the checkout. If a payment fails or you don't complete it, you aren't charged and no position is applied. If your bank shows a temporary hold after a failed attempt, your bank releases it.</p>
 
-<h2>When to contact us</h2>
-<p>Email <a href="mailto:{{ support_email }}">{{ support_email }}</a> with your receipt number, shown in your payments page, if:</p>
-<ul>
-  <li>You were charged twice for the same bid.</li>
-  <li>The amount charged differs from the amount you confirmed.</li>
-  <li>You paid but did not receive a position.</li>
-  <li>You see a charge you don't recognise.</li>
-</ul>
-<p>We will review these cases and refund any amount that was charged in error. Approved refunds go back to the original payment method through Razorpay, and the time they take to appear depends on your bank.</p>
-
-<h2>If we remove a listing</h2>
-<p>If we remove your listing because it broke our <a href="{{ url_for('pages.terms') }}">Terms of Use</a>, paid promotion isn't refunded.</p>
+<h2>Payment errors</h2>
+<p>This policy doesn't stop us correcting a technical error. Email <a href="mailto:{{ support_email }}">{{ support_email }}</a> with the receipt number from your payments page if you were charged twice for the same bid, were charged a different amount from the one you confirmed, or paid but didn't receive a position. We will check the payment records and return any amount taken in error to the original payment method through Razorpay. How long it takes to appear depends on your bank.</p>
 {% endblock %}

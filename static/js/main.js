@@ -358,6 +358,18 @@
       btn.disabled = false;
     }
   });
+  /* Back to top: appears after scrolling about two screens down. */
+  const toTop = document.querySelector('[data-to-top]');
+  if (toTop) {
+    const update = () => toTop.classList.toggle('show', window.scrollY > window.innerHeight * 1.5);
+    window.addEventListener('scroll', update, { passive: true });
+    update();
+    toTop.addEventListener('click', () => {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    });
+  }
+
   /* Back links return to the page the person came from. The link's own address
    * is the fallback when there is nothing sensible to return to. */
   document.addEventListener('click', (e) => {

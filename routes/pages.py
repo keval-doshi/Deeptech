@@ -21,7 +21,7 @@ def _legal_context():
         "entity": cfg["LEGAL_ENTITY_NAME"] or "[Company legal name]",
         "address": cfg["LEGAL_ADDRESS"] or "[Registered office address]",
         "jurisdiction": cfg["LEGAL_JURISDICTION"] or "[City, State]",
-        "grievance_name": cfg["GRIEVANCE_OFFICER_NAME"] or "[Grievance Officer name]",
+        "grievance_name": cfg["GRIEVANCE_OFFICER_NAME"],
         "grievance_email": cfg["GRIEVANCE_OFFICER_EMAIL"] or cfg["SUPPORT_EMAIL"],
         "reviewed": cfg["LEGAL_REVIEWED"],
         "version": cfg["LEGAL_VERSION"],
@@ -45,6 +45,16 @@ def privacy():
 @bp.route("/refunds")
 def refunds():
     return render_template("legal/refunds.html", **_legal_context())
+
+
+@bp.route("/pricing")
+def pricing():
+    return render_template("legal/pricing.html", rules=ranking_service.get_rules(), **_legal_context())
+
+
+@bp.route("/shipping-and-delivery")
+def delivery():
+    return render_template("legal/delivery.html", **_legal_context())
 
 
 @bp.route("/promoted-listing-terms")
@@ -81,9 +91,10 @@ def robots():
 @bp.route("/sitemap.xml")
 @limiter.exempt
 def sitemap():
-    static_pages = [url_for("startups.index"), url_for("funding.index"), url_for("investors.workspace"),
+    static_pages = [url_for("startups.index"), url_for("startups.directory"), url_for("funding.index"), url_for("investors.workspace"),
                     url_for("pages.contact"), url_for("pages.terms"), url_for("pages.privacy"),
-                    url_for("pages.refunds"), url_for("pages.promoted_terms")]
+                    url_for("pages.refunds"), url_for("pages.promoted_terms"), url_for("pages.pricing"),
+                    url_for("pages.delivery")]
     entries = [(_absolute(path), None) for path in static_pages]
     published = db.session.execute(select(Startup.slug, Startup.updated_at)
                                    .where(Startup.status == STATUS_PUBLISHED).order_by(Startup.slug))

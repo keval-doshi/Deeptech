@@ -72,8 +72,6 @@ def startup_action(startup_id):
                        "An administrator removed your startup from the directory. Contact support for details.",
                        "/dashboard", "review")
         affects_ranking = True
-    elif action in ("verify", "unverify"):
-        startup.is_verified = action == "verify"
     elif action in ("pick", "unpick"):
         startup.investor_pick = action == "pick"
     else:

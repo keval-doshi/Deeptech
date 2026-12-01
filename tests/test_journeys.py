@@ -252,7 +252,7 @@ def test_admin_rules_settings_and_users(app, world):
     rules = db.session.get(BiddingRules, 1)
     assert (rules.increment_paise, rules.max_positions) == (25_000, 8)
     rows = {r["position"]: r for r in login(app, world.owner_a).get("/api/dashboard/bids").get_json()["board"]["positions"]}
-    assert rows[1]["minimum_next_bid"] == 1750
+    assert rows[1]["minimum_next_bid"] == 1800  # ₹1,500 + ₹250, rounded up to the next ₹100
     assert admin.post("/admin/rules", data={**form, "increment": "0"}).status_code == 302
     assert db.session.get(BiddingRules, 1).increment_paise == 25_000  # invalid change rejected
 
@@ -307,8 +307,7 @@ def test_public_homepage_listing_and_redirects(app, client, world):
     redirect = client.get("/categories/spacetech")
     assert redirect.status_code == 301 and "category=spacetech" in redirect.headers["Location"]
     assert client.get("/categories/nope").status_code == 404
-    assert client.get("/startups?q=x").status_code == 301
-    for page in ("/funding", "/investors", "/credits", "/login", "/register", "/forgot-password"):
+    for page in ("/startups", "/startups?q=x&page=2", "/funding", "/investors", "/credits", "/login", "/register", "/forgot-password"):
         assert client.get(page).status_code == 200, page
 
 

@@ -47,6 +47,13 @@ def test_invalid_amounts_rejected(app, world):
         assert response.status_code == 400, amount
 
 
+def test_bids_must_be_multiples_of_100(app, world):
+    response = login(app, world.owner_a).post("/api/bids", json={"position": 2, "amount": 950, "idempotency_key": KEY})
+    assert response.status_code == 400
+    assert "multiples of ₹100" in response.get_json()["error"]
+    assert not db.session.scalars(db.select(Bid).where(Bid.status == BID_PENDING)).first()
+
+
 def test_valid_bid_creates_pending_record(app, world):
     response = login(app, world.owner_a).post("/api/bids", json={"position": 2, "amount": 900, "idempotency_key": KEY})
     assert response.status_code == 201
@@ -90,7 +97,7 @@ def test_admin_configured_increment_applies(app, world):
     rules.increment_paise = 25_000  # ₹250
     db.session.commit()
     rows = {r["position"]: r for r in _board(login(app, world.owner_a))["positions"]}
-    assert rows[2]["minimum_next_bid"] == 1050
+    assert rows[2]["minimum_next_bid"] == 1100  # ₹800 + ₹250, rounded up to the next ₹100
 
 
 def test_missing_idempotency_key_rejected(app, world):

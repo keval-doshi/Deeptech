@@ -48,7 +48,7 @@
 <p>The service is for people aged 18 and over, and we don't knowingly collect children's data.</p>
 
 <h2>Grievance Officer</h2>
-<p>{{ grievance_name }}<br>{{ entity }}, {{ address }}<br><a href="mailto:{{ grievance_email }}">{{ grievance_email }}</a></p>
+<p>{% if grievance_name %}{{ grievance_name }}<br>{% endif %}{{ entity }}, {{ address }}<br><a href="mailto:{{ grievance_email }}">{{ grievance_email }}</a></p>
 
 <h2>Changes</h2>
 <p>We will change the date above when this policy changes and tell you about significant changes by email or on the site.</p>

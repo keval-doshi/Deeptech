@@ -139,7 +139,6 @@ class Startup(TimestampMixin, db.Model):
             "tags": self.tag_list[:3],
             "location": self.location,
             "city": self.city,
-            "is_verified": self.is_verified,
             "logo_url": self.logo_url,
             "cover_url": self.cover_url,
             "initials": self.initials,

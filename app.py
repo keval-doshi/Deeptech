@@ -163,6 +163,7 @@ def _register_context(app):
             "payment_provider": app.config["PAYMENT_PROVIDER"],
             "current_year": date.today().year,
             "support_email": app.config["SUPPORT_EMAIL"],
+            "legal_entity": app.config["LEGAL_ENTITY_NAME"],
             "absolute_url": absolute_url,
             "back_url": back_url,
         }

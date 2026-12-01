@@ -11,7 +11,7 @@
         {{ logo_tile(startup, 'lg') }}
         <div>
           <span class="crumb">Promoted ranking</span>
-          <h1 id="bids-title">{{ startup.name }}{% if startup.is_verified %}<svg class="icon verified" role="img" aria-label="Verified"><use href="{{ url_for('static', filename='images/icons.svg') }}#verified"></use></svg>{% endif %}</h1>
+          <h1 id="bids-title">{{ startup.name }}</h1>
           <p>{{ startup.category.name }} · {{ startup.location }}</p>
         </div>
       </div>

@@ -1,7 +1,7 @@
 """Public startup discovery pages plus the startup REST API."""
 from datetime import date, timedelta
 
-from flask import Blueprint, abort, jsonify, redirect, render_template, request, send_file, session, url_for
+from flask import Blueprint, abort, jsonify, render_template, request, send_file, session, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -85,9 +85,6 @@ def search_startups(args, force_category=None, force_raising=False):
             query = query.where(or_(FundingProfile.is_raising.is_(False), FundingProfile.id.is_(None)))
         if stage in FUNDING_STAGES:
             query = query.where(FundingProfile.stage == stage)
-
-    if args.get("verified") == "1":
-        query = query.where(Startup.is_verified.is_(True))
 
     tab = args.get("tab") if args.get("tab") in TABS else None
     sort = args.get("sort") if args.get("sort") in SORTS else "promoted"
@@ -285,8 +282,8 @@ def index():
 
 @bp.route("/startups")
 def directory():
-    """The directory now lives on the homepage; keep old links working."""
-    return redirect(url_for("startups.index", **request.args, _anchor="startups"), code=301)
+    """Every listed startup, with numbered pages (the homepage shows only the first 24)."""
+    return render_template("startups.html", locations=_locations())
 
 
 @bp.route("/startups/<slug>")
@@ -296,7 +293,7 @@ def profile(slug):
     ranking = ranking_service.public_ranking()
     similar = db.session.scalars(
         select(Startup).where(Startup.category_id == startup.category_id, Startup.id != startup.id,
-                              Startup.status == STATUS_PUBLISHED).order_by(Startup.is_verified.desc()).limit(4)
+                              Startup.status == STATUS_PUBLISHED).order_by(Startup.published_at.desc()).limit(4)
     ).all()
     saved = startup.id in _saved_ids()
     intro_status = None

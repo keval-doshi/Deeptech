@@ -1,0 +1,22 @@
+{% extends "legal/_layout.html" %}
+{% block title %}Shipping &amp; Delivery Policy{% endblock %}
+{% block legal %}
+<p>{{ site_name }} is an online service provided by {{ entity }}. We don't sell or ship physical goods, so nothing is posted or couriered. Everything we provide is delivered on the website.</p>
+
+<h2>Free listings</h2>
+<p>When you list a startup and upload your proof-of-company document, the listing goes live on the website straight away. There is no delivery charge.</p>
+
+<h2>Promoted positions</h2>
+<ul>
+  <li>A promoted position is delivered when our payment provider, Razorpay, confirms your payment. This usually takes a few seconds to a few minutes.</li>
+  <li>Your startup then appears at its position with a "Promoted" label, for every visitor to the site.</li>
+  <li>You can see the confirmation in your startup dashboard, and the receipt on your Payments page.</li>
+  <li>The position stays in place until another startup outbids you. There is no end date.</li>
+</ul>
+
+<h2>If your position doesn't appear</h2>
+<p>If your payment went through but your position isn't shown within 24 hours, email <a href="mailto:{{ support_email }}">{{ support_email }}</a> with the receipt number from your Payments page. We will check the payment and either apply the position or return the amount taken in error, as set out in our <a href="{{ url_for('pages.refunds') }}">Cancellation &amp; Refund Policy</a>.</p>
+
+<h2>Where the service is available</h2>
+<p>The website can be used from anywhere. Payments are accepted in Indian rupees only.</p>
+{% endblock %}

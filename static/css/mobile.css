@@ -92,7 +92,7 @@
   .lb-row.top-3 .lb-rank { background: linear-gradient(135deg, #e8c7a8, #b97a4c); color: #2e1606 !important; }
   .lb-row .logo-tile { width: 50px; height: 50px; border-radius: 12px; margin-top: 10px; }
   .lb-main h3 { font-size: 1rem; margin-bottom: 2px; }
-  .lb-promoted { font-size: .62rem; padding: 2px 7px; }
+  .lb-promoted { padding: 2px 7px; }
   .lb-main p { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: .86rem; margin-bottom: 6px; }
   .lb-meta { flex-wrap: wrap; gap: 2px 12px; font-size: .74rem; }
   .lb-meta span { white-space: nowrap; }
@@ -146,8 +146,16 @@
 
 @media (max-width: 380px) {
   .hero-actions .btn-lg { font-size: .8rem; padding: 9px 8px; }
+  /* Search drop-downs: keep "Funding Status" whole on 320–380px phones */
+  .search-panel select { font-size: .82rem; padding-left: 10px; padding-right: 26px; background-position: right 8px center; }
   .page-hero .kpi-grid { grid-template-columns: 1fr 1fr 1fr !important; }
   .page-hero .kpi .stat-icon { display: none; }
+}
+
+/* Smallest phones (320px): keep the notification bell clear of the logo text */
+@media (max-width: 340px) {
+  .brand { font-size: .86rem; gap: 5px; }
+  .brand-logo { height: 26px; }
 }
 
 /* Five stat cards: never leave one alone on a row */

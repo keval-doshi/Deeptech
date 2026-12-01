@@ -20,7 +20,7 @@
     <div class="profile-head">
       {{ logo_tile(startup, 'lg') }}
       <div>
-        <h1>{{ startup.name }}{% if startup.is_verified %}<svg class="icon verified" role="img" aria-label="Verified startup"><use href="{{ url_for('static', filename='images/icons.svg') }}#verified"></use></svg>{% endif %}</h1>
+        <h1>{{ startup.name }}</h1>
         <p class="tagline">{{ startup.tagline }}</p>
         <div class="row row-wrap gap-sm">
           <a class="badge badge-primary" href="{{ url_for('startups.index', category=startup.category.slug, _anchor='startups') }}">{{ icon(startup.category.icon) }} {{ startup.category.name }}</a>
@@ -132,7 +132,7 @@
           {% for s in similar %}
           <a class="similar-card" href="{{ url_for('startups.profile', slug=s.slug) }}">
             {{ logo_tile(s, 'sm') }}
-            <div><strong>{{ s.name }}{% if s.is_verified %}<svg class="icon verified" aria-label="Verified" role="img"><use href="{{ url_for('static', filename='images/icons.svg') }}#verified"></use></svg>{% endif %}</strong>
+            <div><strong>{{ s.name }}</strong>
               <span class="meta">{{ s.category.name }}</span><br><span class="meta">{{ icon('map-pin') }} {{ s.location }}</span></div>
           </a>
           {% endfor %}

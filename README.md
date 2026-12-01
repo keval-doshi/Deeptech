@@ -44,7 +44,7 @@ Without SMTP configured, verification and password-reset emails are written to t
 ```bash
 pytest -q
 ```
-101 tests cover legal pages and SEO endpoints, production settings, team invites and roles, investor verification, data export and account deletion, end-to-end journeys (founder signup → listing with proof document → bid → pay, investor introductions, profile editing, admin controls), authentication (hashing, verification, single-use reset links, open-redirect, CSRF, rate limiting), access control and IDOR, public-API data exposure, bid rules and idempotency, and payment handling (signature checks, duplicate and out-of-order webhooks, failed and retried payments, amount mismatches, simultaneous bids, late captures, checkout expiry, and paid rankings that never lapse).
+102 tests cover legal pages and SEO endpoints, production settings, team invites and roles, investor verification, data export and account deletion, end-to-end journeys (founder signup → listing with proof document → bid → pay, investor introductions, profile editing, admin controls), authentication (hashing, verification, single-use reset links, open-redirect, CSRF, rate limiting), access control and IDOR, public-API data exposure, bid rules and idempotency, and payment handling (signature checks, duplicate and out-of-order webhooks, failed and retried payments, amount mismatches, simultaneous bids, late captures, checkout expiry, and paid rankings that never lapse).
 
 ---
 
@@ -100,13 +100,13 @@ Public responses never include bid amounts, qualifying bids or bid history. `tes
 - **Investor verification** (`/admin#investors`): admins verify investor profiles. Founders see a "Verified investor" or "Unverified" badge on every introduction request.
 - **Data rights (DPDP Act 2023)** (`/dashboard/settings`): *Download my data* exports everything held about the user as JSON. *Delete my account* (password plus typing DELETE) erases personal data and disables sign-in. A sole founder's startup is deleted, or unlisted if it has payment records, which are retained for tax law. Startups with teammates pass to them, with the earliest member promoted to owner if needed. The last administrator can't delete their account.
 
-- **Proof of company** (`/startup/new`): founders must upload one document showing the company is registered (incorporation certificate, DPIIT recognition, GST certificate…), as PDF, PNG, JPG or WebP up to 5 MB. Listings go live immediately with no approval step. Documents are stored privately in `instance/proofs/` (never under `/static`) and can only be downloaded at `/startups/<id>/proof-document` by the startup's team and admins (*Admin → Startups*). Admins can still unpublish a listing.
+- **Proof of company** (`/startup/new`): founders must upload one document showing the company is registered (incorporation certificate, DPIIT recognition, GST certificate…), as PDF, PNG, JPG or WebP up to 5 MB. Listings go live immediately with no approval step, and startups carry no "Verified" badge: investors check companies themselves. Documents are stored privately in `instance/proofs/` (never under `/static`) and can only be downloaded at `/startups/<id>/proof-document` by the startup's team and admins (*Admin → Startups*). Admins can still unpublish a listing.
 
 ## 4. Private bidding system
 
 **Model.** Each startup holds at most one *active* (confirmed) bid. A paid position **never expires**: it is held until another startup outbids it. The public ranking is computed only from active bids: highest amount first, and the earlier confirmation wins a tie. The result is materialised in `ranking_positions`, which stores position and startup and **no amounts**.
 
-**Rules (admin-configurable in `/admin#rules`):** opening bid ₹100 · increment ₹100 · 10 paid positions · held until outbid (no expiry) · 20-minute checkout window · ₹10,00,000 safety cap · global on/off switch.
+**Rules (admin-configurable in `/admin#rules`):** opening bid ₹100 · increment ₹100 · every bid a multiple of ₹100 · 10 paid positions · held until outbid (no expiry) · 20-minute checkout window · ₹10,00,000 safety cap · global on/off switch.
 
 **Flow and safeguards**
 1. **Board.** The server computes each position's qualifying bid and *minimum next bid* (qualifying bid + increment), excluding the owner's own bid. Owners can only bid for positions above their current one. Competitor identities are never returned.

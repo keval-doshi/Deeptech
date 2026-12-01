@@ -63,13 +63,17 @@ def current_position(startup_id):
     return (row.position, row.amount_paise) if row else (None, None)
 
 
+BID_UNIT_PAISE = 10_000  # every bid is a whole multiple of ₹100: ₹100, ₹200, ₹300...
+
+
 def minimum_for_position(position, others, rules):
-    """Smallest amount (paise) that secures `position` against `others`."""
+    """Smallest amount (paise) that secures `position` against `others`, rounded up to the next ₹100."""
     if position <= len(others):
         minimum = others[position - 1] + rules.increment_paise
     else:
         minimum = rules.opening_bid_paise
-    return max(minimum, rules.opening_bid_paise)
+    minimum = max(minimum, rules.opening_bid_paise)
+    return -(-minimum // BID_UNIT_PAISE) * BID_UNIT_PAISE
 
 
 BLOCK_MESSAGES = {
@@ -177,6 +181,9 @@ def validate_bid(startup, position, amount_paise, rules):
     if amount_paise < minimum:
         raise BidError(f"The minimum bid for #{position} is now ₹{minimum // 100:,}.", status=409,
                        field="amount", data={"minimum_next_bid": minimum // 100})
+    if amount_paise % BID_UNIT_PAISE:
+        raise BidError(f"Bids must be in multiples of ₹{BID_UNIT_PAISE // 100}, for example "
+                       f"₹{minimum // 100:,} or ₹{(minimum + BID_UNIT_PAISE) // 100:,}.", field="amount")
     if amount_paise > rules.max_bid_paise:
         raise BidError(f"Bids above ₹{rules.max_bid_paise // 100:,} need manual approval.", field="amount")
     return minimum
