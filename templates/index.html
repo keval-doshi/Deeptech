@@ -22,7 +22,7 @@
 </section>
 
 <section class="section-sm home-listing" id="startups" data-listing data-endpoint="{{ url_for('startups.api_list') }}"
-         data-per-page="12" data-view="rows" data-infinite="true" data-sync-url="true" data-global-filters="true" aria-labelledby="featured-title">
+         data-per-page="12" data-auto-pages="2" data-view="rows" data-infinite="true" data-sync-url="true" data-global-filters="true" aria-labelledby="featured-title">
   <div class="container">
     <form class="search-panel" id="search" data-listing-filters role="search" aria-label="Search startups">
       <div class="search-input">
@@ -84,7 +84,7 @@
     <div class="leaderboard" data-listing-results aria-live="polite"></div>
     <div class="list-more">
       <span data-listing-summary></span>
-      <button class="btn btn-ghost" type="button" data-listing-more hidden>Load more startups {{ icon('chevron-down', 'icon-sm') }}</button>
+      <a class="btn btn-primary" href="{{ url_for('startups.directory') }}" data-base="{{ url_for('startups.directory') }}" data-listing-all hidden><span>View all <span data-listing-all-count></span> startups</span> {{ icon('arrow-right', 'icon-sm') }}</a>
       <span data-listing-sentinel aria-hidden="true"></span>
     </div>
     <p class="text-subtle text-xs mt-2">{{ icon('info', 'icon-sm') }} Startups marked “Promoted” hold a paid ranking position. Placement does not imply endorsement.</p>
@@ -150,7 +150,7 @@
     <div class="modal-head"><h2 id="hiw-title">How DeeptechIndia.in works</h2><button class="icon-btn" type="button" data-close-modal aria-label="Close">{{ icon('x') }}</button></div>
     <div class="modal-body">
       <div class="category-grid">
-        <div class="category-tile"><span class="cat-icon tone-primary">{{ icon('search') }}</span><h3>Discover</h3><p>Search verified Indian deep-tech startups by sector, location and funding stage.</p></div>
+        <div class="category-tile"><span class="cat-icon tone-primary">{{ icon('search') }}</span><h3>Discover</h3><p>Search Indian deep-tech startups by sector, location and funding stage.</p></div>
         <div class="category-tile"><span class="cat-icon tone-blue">{{ icon('building') }}</span><h3>Showcase</h3><p>Founders list their company, team, products and funding needs for free.</p></div>
         <div class="category-tile"><span class="cat-icon tone-success">{{ icon('send') }}</span><h3>Connect</h3><p>Investors request introductions; contact details are shared only when founders accept.</p></div>
       </div>

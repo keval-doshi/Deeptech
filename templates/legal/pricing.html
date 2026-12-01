@@ -1,0 +1,33 @@
+{% extends "legal/_layout.html" %}
+{% block title %}Pricing{% endblock %}
+{% block legal %}
+{% set opening = '{:,}'.format(rules.opening_bid_paise // 100) %}
+{% set step = '{:,}'.format(rules.increment_paise // 100) %}
+<p>Listing a startup on {{ site_name }} is free. The only paid service is a promoted position at the top of the startup list, and you choose what to pay for it.</p>
+
+<h2>Prices</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>Service</th><th>Price (INR)</th></tr></thead>
+  <tbody>
+    <tr><td class="cell-wrap">List your startup, with its profile, founders and products</td><td class="cell-wrap">Free</td></tr>
+    <tr><td class="cell-wrap">Browse, search and save startups</td><td class="cell-wrap">Free</td></tr>
+    <tr><td class="cell-wrap">Investor account and introduction requests</td><td class="cell-wrap">Free</td></tr>
+    <tr><td class="cell-wrap">Promoted position (one of {{ rules.max_positions }})</td><td class="cell-wrap">From ₹{{ opening }}, in multiples of ₹100</td></tr>
+  </tbody>
+</table></div>
+
+<h2>How the price of a promoted position is set</h2>
+<ul>
+  <li>Each position goes to the highest confirmed bid. An empty position starts at ₹{{ opening }}.</li>
+  <li>To take a position that is already held, you bid at least ₹{{ step }} more than the bid holding it. Your startup dashboard shows the minimum for every position.</li>
+  <li>Every bid is a whole multiple of ₹100, for example ₹100, ₹200 or ₹300.</li>
+  <li>You pay once. There is no monthly fee, and you keep the position until another startup outbids you.</li>
+  <li>A new bid is paid in full and replaces your previous one. Earlier payments don't count towards it.</li>
+  <li>Bid amounts stay private. Other startups and visitors see only the "Promoted" label and the position.</li>
+</ul>
+
+<h2>Payment</h2>
+<p>Payments are made in Indian rupees through Razorpay, using the methods Razorpay offers at checkout, such as UPI, cards and net banking. The amount shown at checkout is the total you pay, including taxes. Card and bank details go directly to Razorpay and never reach our servers.</p>
+
+<p>All payments are final, as set out in our <a href="{{ url_for('pages.refunds') }}">Cancellation &amp; Refund Policy</a>. The full rules for promoted positions are in our <a href="{{ url_for('pages.promoted_terms') }}">Promoted Listing Terms</a>.</p>
+{% endblock %}

@@ -66,7 +66,7 @@ def api_me():
     if category_ids:
         recommended_query = recommended_query.where(Startup.category_id.in_(category_ids))
     recommended = db.session.scalars(
-        recommended_query.order_by(Startup.is_verified.desc(), Startup.published_at.desc()).limit(6)).all()
+        recommended_query.order_by(Startup.published_at.desc()).limit(6)).all()
     ranking = ranking_service.public_ranking()
     saved_ids = {s.startup_id for s in saved}
     return jsonify({

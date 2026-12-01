@@ -11,7 +11,7 @@
         {{ logo_tile(startup, 'lg') }}
         <div>
           <span class="crumb">Promoted ranking</span>
-          <h1 id="bids-title">{{ startup.name }}{% if startup.is_verified %}<svg class="icon verified" role="img" aria-label="Verified"><use href="{{ url_for('static', filename='images/icons.svg') }}#verified"></use></svg>{% endif %}</h1>
+          <h1 id="bids-title">{{ startup.name }}</h1>
           <p>{{ startup.category.name }} · {{ startup.location }}</p>
         </div>
       </div>
@@ -23,7 +23,7 @@
     <div class="dash-stats">
       <div><span>Current rank</span><strong data-current-position>—</strong></div>
       <div><span>Your bid</span><strong data-current-bid>—</strong></div>
-      <div><span>Ranking ends in</span><strong data-days-left>—</strong></div>
+      <div><span>Spot held</span><strong data-held-until>—</strong></div>
       <div><span>Profile views · 30d</span><strong data-views>—</strong></div>
     </div>
   </section>

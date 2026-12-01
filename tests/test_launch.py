@@ -1,7 +1,7 @@
 """Launch readiness: legal pages, SEO endpoints, production settings, base data and email."""
 import smtplib
 
-from conftest import make_startup, make_user
+from tests.conftest import make_startup, make_user
 from config import ProductionConfig
 from extensions import db
 from models import BiddingRules, Category, InvestorProfile
@@ -18,7 +18,8 @@ def _category():
 
 def test_legal_and_contact_pages_render(client):
     for path, text in (("/terms", "Terms of Use"), ("/privacy", "Privacy Policy"), ("/refunds", "Refund Policy"),
-                       ("/promoted-listing-terms", "Promoted Listing Terms"), ("/contact", "Grievance Officer")):
+                       ("/promoted-listing-terms", "Promoted Listing Terms"), ("/contact", "Grievance Officer"),
+                       ("/pricing", "Pricing"), ("/shipping-and-delivery", "Shipping &amp; Delivery Policy")):
         response = client.get(path)
         assert response.status_code == 200, path
         assert text in response.get_data(as_text=True)
@@ -31,6 +32,9 @@ def test_legal_pages_are_marked_draft_until_reviewed(app, client):
 
 
 def test_legal_pages_use_configured_business_details(app, client):
+    page = client.get("/terms").get_data(as_text=True)
+    assert "Diginix Technologies India Private Limited" in page and "08AAECD3578R1ZV" not in page
+    app.config["LEGAL_ENTITY_NAME"] = ""
     assert "[Company legal name]" in client.get("/terms").get_data(as_text=True)
     app.config["LEGAL_ENTITY_NAME"] = "Example Deeptech Pvt Ltd"
     page = client.get("/terms").get_data(as_text=True)
@@ -44,8 +48,18 @@ def test_signup_links_to_the_terms_it_asks_people_to_accept(client):
 
 def test_footer_links_to_legal_pages(client):
     page = client.get("/contact").get_data(as_text=True)
-    for path in ("/terms", "/privacy", "/refunds", "/promoted-listing-terms"):
+    for path in ("/terms", "/privacy", "/refunds", "/promoted-listing-terms", "/pricing", "/shipping-and-delivery"):
         assert f'href="{path}"' in page
+
+
+def test_pricing_page_follows_the_bidding_rules(app, client):
+    from extensions import db
+    from services import ranking_service
+    page = client.get("/pricing").get_data(as_text=True)
+    assert "From ₹100, in multiples of ₹100" in page and "Free" in page
+    ranking_service.get_rules().opening_bid_paise = 50_000
+    db.session.commit()
+    assert "From ₹500" in client.get("/pricing").get_data(as_text=True)
 
 
 def test_health_reports_database_state(client, monkeypatch):
@@ -246,7 +260,7 @@ def test_back_link_on_every_kind_of_page(app, client):
 
 
 def test_back_link_falls_back_to_the_parent_page(app):
-    from conftest import login
+    from tests.conftest import login
     owner = make_user("owner@example.com")
     make_startup("Live Co", _category(), owner)
     db.session.commit()
@@ -259,7 +273,7 @@ def test_back_link_falls_back_to_the_parent_page(app):
 
 
 def test_investor_settings_back_link_avoids_the_founder_dashboard(app):
-    from conftest import login
+    from tests.conftest import login
     investor = make_user("investor@example.com", role="investor")
     db.session.add(InvestorProfile(user_id=investor.id, firm_name="Fund"))
     db.session.commit()
