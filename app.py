@@ -1,4 +1,4 @@
-"""DeeptechIndia.in Flask application factory.
+"""DeeptechIndia.org Flask application factory.
 
 Development:  flask --app app run --debug
 Production:   gunicorn -c gunicorn.conf.py "app:create_app()"

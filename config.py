@@ -28,7 +28,7 @@ def _database_url():
 
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-insecure-key-change-me")
-    SITE_NAME = "DeeptechIndia.in"
+    SITE_NAME = os.environ.get("SITE_NAME", "DeeptechIndia.org")
     SITE_URL = os.environ.get("SITE_URL", "http://127.0.0.1:5000")
 
     # Database
@@ -71,7 +71,7 @@ class Config:
     MAIL_USE_TLS = _bool("MAIL_USE_TLS", True)
     MAIL_USERNAME = os.environ.get("MAIL_USERNAME", "")
     MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD", "")
-    MAIL_DEFAULT_SENDER = os.environ.get("MAIL_DEFAULT_SENDER", "DeeptechIndia <no-reply@deeptechindia.in>")
+    MAIL_DEFAULT_SENDER = os.environ.get("MAIL_DEFAULT_SENDER", "DeeptechIndia <no-reply@deeptechindia.org>")
 
     # Payments: "mock" (local sandbox simulator) or "razorpay"
     PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "mock")
@@ -84,7 +84,7 @@ class Config:
     SENTRY_DSN = os.environ.get("SENTRY_DSN", "")
 
     # Business details shown on the legal and contact pages
-    SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "support@deeptechindia.in")
+    SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "support@deeptechindia.org")
     LEGAL_ENTITY_NAME = os.environ.get("LEGAL_ENTITY_NAME", "Diginix Technologies India Private Limited")
     LEGAL_GSTIN = os.environ.get("LEGAL_GSTIN", "08AAECD3578R1ZV")  # for GST invoices; not shown on the site
     LEGAL_ADDRESS = os.environ.get("LEGAL_ADDRESS", "B 53, Budh Vihar, Alwar, Rajasthan 301001, India")

@@ -74,4 +74,8 @@
 </div>
 {% endblock %}
 
-{% block scripts %}<script src="{{ url_for('static', filename='js/bidding.js') }}"></script>{% endblock %}
+{% block scripts %}
+{# "Complete payment" on a held bid opens the checkout from this page too. #}
+{% if payment_provider == 'razorpay' %}<script src="https://checkout.razorpay.com/v1/checkout.js"></script>{% endif %}
+<script src="{{ url_for('static', filename='js/bidding.js') }}"></script>
+{% endblock %}

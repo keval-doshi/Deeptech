@@ -33,10 +33,13 @@
       {% if startup.website %}<a class="btn btn-ghost" href="{{ startup.website }}" target="_blank" rel="noopener noreferrer nofollow">Visit Website {{ icon('external', 'icon-sm') }}</a>{% endif %}
       {% if current_user.is_authenticated and current_user.is_investor %}
         <button class="btn btn-primary" type="button" data-open-modal="intro-modal" {% if intro_status %}disabled{% endif %}>{{ icon('send') }} {{ 'Introduction ' ~ intro_status if intro_status else 'Request Introduction' }}</button>
+      {% elif can_manage %}
+        {% if current_user.is_startup_owner_member %}<a class="btn btn-boost" href="{{ url_for('bidding.manage') }}">{{ icon('rocket', 'icon-sm') }} <span>Boost ranking</span></a>{% endif %}
+        {% if not (funding and funding.is_raising) %}<a class="btn btn-outline" href="{{ url_for('dashboard.company_profile', _anchor='funding') }}">{{ icon('wallet', 'icon-sm') }} I'm looking for funds</a>{% endif %}
       {% elif startup.contact_email %}
-        <a class="btn btn-primary" href="mailto:{{ startup.contact_email }}?subject={{ ('Hello from DeeptechIndia.in')|urlencode }}">{{ icon('mail') }} Contact</a>
+        <a class="btn btn-primary" href="mailto:{{ startup.contact_email }}?subject={{ ('Hello from ' ~ site_name)|urlencode }}">{{ icon('mail') }} Contact</a>
       {% endif %}
-      <button class="btn btn-ghost save-btn" type="button" data-save-startup="{{ startup.id }}" aria-pressed="{{ 'true' if saved else 'false' }}" data-saved-text="Following" data-unsaved-text="Follow">{{ icon('user-plus') }} <span data-save-label>{{ 'Following' if saved else 'Follow' }}</span></button>
+      {% if not can_manage %}<button class="btn btn-ghost save-btn" type="button" data-save-startup="{{ startup.id }}" aria-pressed="{{ 'true' if saved else 'false' }}" data-saved-text="Following" data-unsaved-text="Follow">{{ icon('user-plus') }} <span data-save-label>{{ 'Following' if saved else 'Follow' }}</span></button>{% endif %}
       {% if can_manage %}<a class="btn btn-soft" href="{{ url_for('dashboard.company_profile') }}">{{ icon('edit') }} Edit profile</a>{% endif %}
     </div>
   </div>

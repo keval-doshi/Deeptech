@@ -63,7 +63,7 @@ def home_for(user):
 
 
 def _deliver(user, subject, intro, link):
-    sent = send_email(user.email, subject, f"Hi {user.name},\n\n{intro}\n\n{link}\n\n— DeeptechIndia.in")
+    sent = send_email(user.email, subject, f"Hi {user.name},\n\n{intro}\n\n{link}\n\n— {current_app.config['SITE_NAME']}")
     if not sent and current_app.debug:
         # Development convenience only: SMTP isn't configured, show the link.
         flash(f"Development mode: email not sent. Use this link: {link}", "dev")
@@ -72,7 +72,7 @@ def _deliver(user, subject, intro, link):
 def send_verification(user):
     token = _serializer(VERIFY_SALT).dumps({"uid": user.id, "email": user.email})
     link = url_for("auth.verify_email", token=token, _external=True)
-    _deliver(user, "Verify your DeeptechIndia.in email", "Confirm your email address to finish setting up:", link)
+    _deliver(user, f"Verify your {current_app.config['SITE_NAME']} email", "Confirm your email address to finish setting up:", link)
 
 
 @bp.route("/login", methods=["GET", "POST"])
@@ -191,7 +191,7 @@ def forgot_password():
         if user and user.is_active:
             token = _serializer(RESET_SALT).dumps({"uid": user.id, "pf": password_fingerprint(user)})
             link = url_for("auth.reset_password", token=token, _external=True)
-            _deliver(user, "Reset your DeeptechIndia.in password",
+            _deliver(user, f"Reset your {current_app.config['SITE_NAME']} password",
                      "Use this link within one hour to choose a new password:", link)
         # Same response whether or not the account exists (no enumeration).
         sent = True

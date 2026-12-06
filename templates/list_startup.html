@@ -22,7 +22,8 @@
     <div class="state">{{ icon('info') }}<h3>Admins can't list startups</h3><p>Sign in with a founder account to create a listing.</p></div>
   {% else %}
   {% if not current_user.is_verified %}
-  <div class="flash flash-info mb-2">{{ icon('info') }}<span>You can submit now, but you'll need to verify your email before bidding for promoted positions.</span></div>
+  <div class="flash flash-info mb-2">{{ icon('info') }}<span>We emailed a verification link to <strong>{{ current_user.email }}</strong>. You can submit now, but you'll need to verify your email before bidding for promoted positions.</span>
+    <form method="post" action="{{ url_for('auth.resend_verification') }}" class="ml-auto"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-sm btn-ghost" type="submit">Resend email</button></form></div>
   {% endif %}
   <form data-api-form data-action="{{ url_for('startups.api_create') }}" data-method="POST" data-encoding="multipart"
         data-then="redirect" data-success="Your startup is live!" data-loading-text="Submitting…" enctype="multipart/form-data"

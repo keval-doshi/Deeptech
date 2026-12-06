@@ -45,7 +45,7 @@ def _email_html(subject, body):
         '<!doctype html><html lang="en-IN"><body style="margin:0;padding:24px 12px;background:#f4f4f2">'
         '<div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e6e6e3;border-radius:12px;'
         'padding:28px 24px;font:16px/1.6 Arial,Helvetica,sans-serif;color:#1c1c1c">'
-        '<p style="margin:0 0 20px;font-weight:700;font-size:18px;color:#0b0b0b">DeeptechIndia.in</p>'
+        f'<p style="margin:0 0 20px;font-weight:700;font-size:18px;color:#0b0b0b">{html.escape(current_app.config["SITE_NAME"])}</p>'
         f'<h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;color:#0b0b0b">{html.escape(subject)}</h1>'
         f"{paragraphs}</div></body></html>"
     )

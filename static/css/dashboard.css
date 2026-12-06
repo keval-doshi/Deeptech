@@ -292,3 +292,18 @@
   .rules-grid { grid-template-columns: 1fr; }
   .bid-input { width: 100%; }
 }
+
+/* Fundraising call-to-action on the founder dashboard */
+.raise-panel { margin-bottom: 20px; border-left: 4px solid var(--saffron); }
+.raise-panel.is-raising { border-left-color: #12b886; }
+.raise-body { display: flex; gap: 16px; align-items: center; }
+.raise-body h2 { margin: 0 0 4px; font-size: 1.1rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.raise-body p { margin: 0; color: var(--muted); font-size: .92rem; }
+.raise-icon { flex-shrink: 0; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; background: var(--bg-soft); color: var(--saffron); }
+.raise-actions { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+@media (max-width: 720px) {
+  .raise-body { flex-direction: column; align-items: flex-start; }
+  .raise-icon { display: none; }
+  .raise-actions { flex-direction: row; flex-wrap: wrap; width: 100%; }
+}
+.saved-row .row { flex-shrink: 0; }

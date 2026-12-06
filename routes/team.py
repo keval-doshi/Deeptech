@@ -134,9 +134,10 @@ def api_invite():
                url_for("team.accept", token=token), "team")
     audit("team.invited", "startup", startup.id, actor=current_user, role=data["role"], email_domain=email.split("@")[-1])
     db.session.commit()
-    sent = send_email(email, f"Join {startup.name} on DeeptechIndia.in",
-                      f"{current_user.name} invited you to help manage {startup.name} on DeeptechIndia.in as {data['role']}.\n\n"
-                      f"Accept the invitation (valid for {INVITE_DAYS} days):\n{link}\n\n— DeeptechIndia.in")
+    site = current_app.config["SITE_NAME"]
+    sent = send_email(email, f"Join {startup.name} on {site}",
+                      f"{current_user.name} invited you to help manage {startup.name} on {site} as {data['role']}.\n\n"
+                      f"Accept the invitation (valid for {INVITE_DAYS} days):\n{link}\n\n— {site}")
     payload = {"ok": True, "invite": invite.to_dict(), "emailed": sent}
     if not sent and current_app.debug:
         payload["dev_link"] = link  # development convenience when SMTP isn't configured

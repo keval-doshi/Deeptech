@@ -316,3 +316,6 @@ table.table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .back-link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .app-main > .back-link, .auth-card > .back-link { margin-bottom: 8px; }
 .breadcrumb a[data-back] { min-height: 40px; color: var(--ink); font-size: .9rem; font-weight: 600; }
+
+.alert-bar > span { flex: 1 1 260px; min-width: 0; }
+.alert-bar > .icon { flex-shrink: 0; }

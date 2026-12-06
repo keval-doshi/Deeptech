@@ -38,8 +38,8 @@
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="{{ url_for('startups.index') }}" aria-label="{{ site_name }} home">
-        <img class="brand-logo" src="{{ url_for('static', filename='images/logo.png') }}" alt="" width="49" height="40">
-        <span>DeeptechIndia<em>.in</em></span>
+        <img class="brand-logo" src="{{ url_for('static', filename='images/logo.png') }}" alt="" width="37" height="40">
+        <span>DeeptechIndia<em>.org</em></span>
       </a>
 
       <nav class="main-nav" id="main-nav" aria-label="Main">
@@ -56,6 +56,9 @@
       <div class="header-actions">
         <a class="icon-btn hide-sm" href="{{ url_for('startups.index', _anchor='search') }}" aria-label="Search startups" data-search-link>{{ icon('search') }}</a>
         {% if current_user.is_authenticated %}
+          {% if current_user.is_startup_owner_member and current_user.primary_startup %}
+          <a class="btn btn-boost" href="{{ url_for('bidding.manage') }}" title="Boost your ranking: bid for a promoted spot">{{ icon('rocket', 'icon-sm') }}<span>Boost</span></a>
+          {% endif %}
           <div class="nav-dropdown">
             <button type="button" class="icon-btn" aria-label="Notifications{% if unread_notifications %} ({{ unread_notifications }} unread){% endif %}" aria-expanded="false" aria-controls="notif-menu" data-dropdown data-notifications>
               {{ icon('bell') }}
@@ -83,10 +86,12 @@
               {% else %}
                 <a class="dropdown-item" href="{{ url_for('dashboard.overview') }}">{{ icon('home') }} Dashboard</a>
                 {% if current_user.is_startup_owner_member %}
-                <a class="dropdown-item" href="{{ url_for('bidding.manage') }}">{{ icon('gavel') }} Manage bids</a>
+                <a class="dropdown-item" href="{{ url_for('bidding.manage') }}">{{ icon('rocket') }} Boost ranking (Manage bids)</a>
                 {% endif %}
                 {% if current_user.primary_startup %}
                 <a class="dropdown-item" href="{{ url_for('dashboard.company_profile') }}">{{ icon('building') }} Company profile</a>
+                <a class="dropdown-item" href="{{ url_for('dashboard.company_profile', _anchor='funding') }}">{{ icon('wallet') }} Fundraising</a>
+                <a class="dropdown-item" href="{{ url_for('dashboard.saved') }}">{{ icon('bookmark') }} Saved startups</a>
                 {% endif %}
               {% endif %}
               <a class="dropdown-item" href="{{ url_for('dashboard.settings') }}">{{ icon('settings') }} Account settings</a>
@@ -117,7 +122,7 @@
     <div class="container">
       <div class="footer-grid">
         <div>
-          <a class="brand" href="{{ url_for('startups.index') }}"><img class="brand-logo" src="{{ url_for('static', filename='images/logo.png') }}" alt="" width="49" height="40"><span>DeeptechIndia<em>.in</em></span></a>
+          <a class="brand" href="{{ url_for('startups.index') }}"><img class="brand-logo" src="{{ url_for('static', filename='images/logo.png') }}" alt="" width="37" height="40"><span>DeeptechIndia<em>.org</em></span></a>
           <p class="mt-2">A curated platform to discover Indian deep-tech startups building for global impact.</p>
         </div>
         <div>

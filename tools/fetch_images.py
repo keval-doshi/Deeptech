@@ -19,7 +19,7 @@ from PIL import Image, ImageOps
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "static", "images", "photos"))
 API = "https://commons.wikimedia.org/w/api.php"
-HEADERS = {"User-Agent": "DeeptechIndiaDemo/1.0 (https://deeptechindia.in; demo-images@deeptechindia.in) python-requests"}
+HEADERS = {"User-Agent": "DeeptechIndiaDemo/1.0 (https://deeptechindia.org) python-requests"}
 ALLOWED_LICENSES = re.compile(r"^(cc0|cc[- ]by(-sa)?([- ][0-9.]+)?|public domain|pd\b.*)", re.I)
 BLOCKED_WORDS = re.compile(r"logo|map|diagram|chart|graph|poster|stamp|flag|coat of arms|svg|screenshot|scheme|plot", re.I)
 

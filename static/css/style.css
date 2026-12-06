@@ -1,5 +1,5 @@
 /* ==========================================================================
-   DeeptechIndia.in: base, layout, header/footer and public pages
+   DeeptechIndia.org: base, layout, header/footer and public pages
    ========================================================================== */
 
 /* Palette "Chakra & Saffron": Ashoka-Chakra navy ink, Chakra blue for actions,
@@ -262,7 +262,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 24px 0; }
 .site-footer { background: var(--ink); color: #a8a8a2; margin-top: 64px; padding: 56px 0 24px; border-top: 3px solid var(--saffron); }
 .footer-grid { display: grid; grid-template-columns: 1.6fr repeat(4, 1fr); gap: 32px; }
 .site-footer .brand { display: inline-flex; color: #fff; font-size: 1.32rem; }
-.site-footer .brand-logo { height: 44px; }
+.site-footer .brand-logo { height: 44px; background: #fff; border-radius: 10px; padding: 4px; box-sizing: content-box; }
 .site-footer .brand em { color: var(--saffron-on-dark); }
 .site-footer h4 { color: #fff; font-size: 1rem; margin-bottom: 14px; }
 .site-footer a { color: #a8a8a2; display: block; padding: 4px 0; font-size: .9rem; }
@@ -458,10 +458,10 @@ img, video { height: auto; }
   .modal-foot { padding: 0 16px 16px; }
 }
 @media (max-width: 400px) {
-  .brand { font-size: 1rem; gap: 8px; }
-  .brand-logo { height: 34px; }
-  .icon-btn { width: 36px; height: 36px; }
-  .header-actions { gap: 4px; }
+  .brand { font-size: .95rem; gap: 6px; }
+  .brand-logo { height: 32px; }
+  .icon-btn { width: 34px; height: 34px; }
+  .header-actions { gap: 2px; }
   .container { padding-left: 14px; padding-right: 14px; }
 }
 
@@ -500,4 +500,14 @@ img, video { height: auto; }
 }
 @media (min-width: 1800px) {
   .hero-light .hero-media { background-size: cover; background-position: right center; }
+}
+
+/* Founder "Boost" shortcut to Manage bids */
+.btn-boost { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: .9rem;
+  background: linear-gradient(135deg, var(--saffron), #ff9f43); color: #fff; border: 0; box-shadow: 0 4px 14px rgba(255, 122, 26, .28); white-space: nowrap; }
+.btn-boost:hover { color: #fff; filter: brightness(1.05); }
+.btn-boost .icon { width: 16px; height: 16px; }
+@media (max-width: 560px) {
+  .header-actions .btn-boost { width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 10px; box-shadow: none; flex-shrink: 0; }
+  .header-actions .btn-boost span { display: none; }
 }

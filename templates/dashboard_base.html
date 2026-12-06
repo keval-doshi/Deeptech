@@ -17,12 +17,16 @@
                       ('bids', 'bidding.manage', 'gavel', 'Manage Bids'),
                       ('history', 'bidding.history', 'history', 'Bid History'),
                       ('profile', 'dashboard.company_profile', 'building', 'Company Profile'),
+                      ('funding', 'dashboard.company_profile#funding', 'wallet', 'Fundraising'),
+                      ('saved', 'dashboard.saved', 'bookmark', 'Saved Startups'),
                       ('team', 'team.team_page', 'users', 'Team'),
                       ('payments', 'dashboard.payments', 'credit-card', 'Payments'),
                       ('settings', 'dashboard.settings', 'settings', 'Settings')] %}
     {% elif current_user.is_startup_owner and current_user.primary_startup %}
       {% set links = [('dashboard', 'dashboard.overview', 'home', 'Dashboard'),
                       ('profile', 'dashboard.company_profile', 'building', 'Company Profile'),
+                      ('funding', 'dashboard.company_profile#funding', 'wallet', 'Fundraising'),
+                      ('saved', 'dashboard.saved', 'bookmark', 'Saved Startups'),
                       ('team', 'team.team_page', 'users', 'Team'),
                       ('settings', 'dashboard.settings', 'settings', 'Settings')] %}
     {% elif current_user.is_startup_owner %}
@@ -33,7 +37,8 @@
       {% set links = [('admin', 'admin.console', 'shield-check', 'Admin Console'), ('settings', 'dashboard.settings', 'settings', 'Settings')] %}
     {% endif %}
     {% for key, endpoint, ic, label in links %}
-      <a class="side-link" href="{{ url_for(endpoint) }}" {% if active == key %}aria-current="page"{% endif %}>{{ icon(ic) }} {{ label }}</a>
+      {% set ep, _, anchor = endpoint.partition('#') %}
+      <a class="side-link" href="{{ url_for(ep, _anchor=anchor or None) }}" {% if active == key %}aria-current="page"{% endif %}>{{ icon(ic) }} {{ label }}</a>
     {% endfor %}
     {% if startup and startup.is_public %}
       <a class="side-link" href="{{ url_for('startups.profile', slug=startup.slug) }}">{{ icon('eye') }} Public profile</a>

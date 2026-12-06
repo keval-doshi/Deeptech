@@ -1,4 +1,4 @@
-# DeeptechIndia.in
+# DeeptechIndia.org
 
 A discovery platform for Indian deep-tech startups, with an investor workspace and a **private, paid ranking system** for featured placement.
 
@@ -39,12 +39,13 @@ Without SMTP configured, verification and password-reset emails are written to t
 2. Click **Place Bid** on #1 or #2, accept the terms, then click **Pay**.
 3. With `PAYMENT_PROVIDER=mock`, a sandbox checkout page opens. **Simulate successful payment** sends an HMAC-signed webhook through the same verification and processing code that production uses.
 4. The result page polls until the webhook has been processed, and the board and public ranking update.
+5. With `PAYMENT_PROVIDER=razorpay` and **test** keys, Razorpay's real checkout opens instead. Pay with *Netbanking → any bank → Success* (or *Failure*). No webhook can reach a laptop, so after 20 seconds the result page asks Razorpay directly and shows *Payment confirmed* or *Payment failed*.
 
 ### Tests
 ```bash
 pytest -q
 ```
-102 tests cover legal pages and SEO endpoints, production settings, team invites and roles, investor verification, data export and account deletion, end-to-end journeys (founder signup → listing with proof document → bid → pay, investor introductions, profile editing, admin controls), authentication (hashing, verification, single-use reset links, open-redirect, CSRF, rate limiting), access control and IDOR, public-API data exposure, bid rules and idempotency, and payment handling (signature checks, duplicate and out-of-order webhooks, failed and retried payments, amount mismatches, simultaneous bids, late captures, checkout expiry, and paid rankings that never lapse).
+105 tests cover legal pages and SEO endpoints, production settings, team invites and roles, investor verification, data export and account deletion, end-to-end journeys (founder signup → listing with proof document → bid → pay, investor introductions, profile editing, admin controls), authentication (hashing, verification, single-use reset links, open-redirect, CSRF, rate limiting), access control and IDOR, public-API data exposure, bid rules and idempotency, and payment handling (signature checks, duplicate and out-of-order webhooks, failed and retried payments, amount mismatches, simultaneous bids, late captures, checkout expiry, and paid rankings that never lapse).
 
 ---
 
@@ -72,7 +73,7 @@ deeptechindia/
 ```
 
 ### Pages
-`/` home · `/startups` directory · `/startups/<slug>` profile · `/categories`, `/categories/<slug>` · `/funding` · `/investors` (directory, or the workspace for investors) · `/startup/new` · `/dashboard`, `/dashboard/profile`, `/dashboard/payments`, `/dashboard/settings` · `/dashboard/bids`, `/dashboard/bids/review`, `/dashboard/bids/result/<id>`, `/dashboard/bids/history` · `/login`, `/register`, `/forgot-password`, `/reset-password/<token>` · `/admin`
+`/` home · `/startups` directory · `/startups/<slug>` profile · `/categories`, `/categories/<slug>` · `/funding` · `/investors` (directory, or the workspace for investors) · `/startup/new` · `/dashboard`, `/dashboard/profile` (tab `#funding` = fundraising), `/dashboard/saved`, `/dashboard/team`, `/dashboard/payments`, `/dashboard/settings` · `/dashboard/bids`, `/dashboard/bids/review`, `/dashboard/bids/result/<id>`, `/dashboard/bids/history` · `/login`, `/register`, `/forgot-password`, `/reset-password/<token>` · `/admin`
 
 ### REST API (JSON)
 | Method | Endpoint | Access |
@@ -97,6 +98,7 @@ Public responses never include bid amounts, qualifying bids or bid history. `tes
 ## 3. Teams, investor verification and personal data
 
 - **Team members** (`/dashboard/team`): owners invite people by email. Invitations are single-use links valid for 7 days, and only a hash of the token is stored. Roles: **owner** (everything, including bids, payments and the team) and **editor** (company profile and introductions). A startup always keeps at least one owner. Accepting requires an account with the invited email address.
+- **Founder shortcuts.** The dashboard's *Fundraising* card (and *I'm looking for funds* on the Looking for Funds and Investors pages) opens the Funding tab; ticking *We are currently looking for funds* lists the startup on `/funding`, where investors request introductions that the founder accepts or declines on the dashboard. *Saved Startups* lists what the founder saved or followed. Owners get a **Boost** button in the header and on their own profile that opens Manage Bids.
 - **Investor verification** (`/admin#investors`): admins verify investor profiles. Founders see a "Verified investor" or "Unverified" badge on every introduction request.
 - **Data rights (DPDP Act 2023)** (`/dashboard/settings`): *Download my data* exports everything held about the user as JSON. *Delete my account* (password plus typing DELETE) erases personal data and disables sign-in. A sole founder's startup is deleted, or unlisted if it has payment records, which are retained for tax law. Startups with teammates pass to them, with the earliest member promoted to owner if needed. The last administrator can't delete their account.
 
@@ -131,7 +133,7 @@ Development uses `PAYMENT_PROVIDER=mock`, which production config refuses to sta
 1. Create a Razorpay account and generate **test** API keys (`rzp_test_…`).
 2. Create a webhook pointing to `https://<your-domain>/api/payments/webhook` with events `payment.captured`, `payment.failed` and `order.paid`, and set a webhook secret.
 3. Set `PAYMENT_PROVIDER=razorpay`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`.
-4. For local webhook testing, expose your dev server with a tunnel (e.g. ngrok) and use that URL in step 2.
+4. For local webhook testing, expose your dev server with a tunnel (e.g. ngrok) and use that URL in step 2. Without one, test payments still complete: the result page queries Razorpay after 20 seconds and records the capture or the failure exactly as the webhook would.
 5. Schedule `flask --app app payments reconcile` every 10 minutes to catch any webhooks that never arrived.
 
 Checkout is Razorpay's hosted modal (`checkout.js`). No card or bank data ever reaches this server; only order and payment IDs and statuses are stored.

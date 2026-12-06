@@ -107,7 +107,7 @@ class RazorpayProvider:
             "order_id": payment.provider_order_id,
             "amount": payment.amount_paise,
             "currency": payment.currency,
-            "name": "DeeptechIndia.in",
+            "name": current_app.config["SITE_NAME"],
             "description": f"Ranking bid #{payment.bid.target_position} for {startup.name}",
             "prefill": {"name": user.name, "email": user.email},
         }
@@ -123,7 +123,12 @@ class RazorpayProvider:
         return _parse_razorpay_style(payload, event_id)
 
     def fetch_order_payment(self, order_id):
-        """Ask Razorpay directly for a captured payment on this order."""
+        """Ask Razorpay directly how this order's payment attempts ended.
+
+        Returns a payment.captured event if any attempt was captured, a
+        payment.failed event if every attempt so far failed (the same thing
+        the webhook would have reported), or None while one is still open.
+        """
         try:
             response = requests.get(f"{self.api_base}/orders/{order_id}/payments",
                                     auth=(self.key_id, self.key_secret), timeout=15)
@@ -131,10 +136,16 @@ class RazorpayProvider:
         except requests.RequestException:
             log.exception("Razorpay reconciliation failed for %s", order_id)
             return None
-        for item in response.json().get("items", []):
+        items = response.json().get("items", [])
+        for item in items:
             if item.get("status") == "captured":
                 return ProviderEvent(f"reconcile:{item['id']}", "payment.captured", order_id, item["id"],
                                      item.get("amount"), item.get("currency"), item.get("method"), None)
+        if items and all(item.get("status") == "failed" for item in items):
+            latest = max(items, key=lambda item: item.get("created_at") or 0)
+            return ProviderEvent(f"reconcile:{latest['id']}", "payment.failed", order_id, latest["id"],
+                                 latest.get("amount"), latest.get("currency"), latest.get("method"),
+                                 latest.get("error_description"))
         return None
 
 
@@ -409,6 +420,8 @@ def reconcile(payment):
         return payment.status
     provider = get_provider(payment.provider)
     event = provider.fetch_order_payment(payment.provider_order_id)
-    if event is not None:
+    if event is not None and event.event_type == "payment.failed":
+        fail_payment(provider.name, event)
+    elif event is not None:
         confirm_payment(provider.name, event)
     return db.session.get(Payment, payment.id).status

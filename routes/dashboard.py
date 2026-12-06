@@ -8,7 +8,8 @@ from flask_login import current_user, login_required, logout_user
 from sqlalchemy import func, select
 
 from extensions import db, limiter
-from models import Category, IntroductionRequest, Notification, Payment, StartupView, utcnow
+from models import Category, IntroductionRequest, Notification, Payment, Startup, StartupView, utcnow
+from models.startup import SavedStartup
 from models.funding import FUNDING_STAGES
 from models.startup import TEAM_SIZES
 from services import account_service, bidding_service
@@ -88,6 +89,20 @@ def company_profile():
     categories = db.session.scalars(select(Category).order_by(Category.sort_order)).all()
     return render_template("profile_edit.html", startup=startup, categories=categories, team_sizes=TEAM_SIZES,
                            stages=FUNDING_STAGES, completeness=completeness(startup), active="profile")
+
+
+@bp.route("/saved")
+@login_required
+def saved():
+    """Startups this founder saved or followed while browsing the directory."""
+    startup, redirect_response = _dashboard_startup()
+    if redirect_response:
+        return redirect_response
+    rows = db.session.scalars(
+        select(Startup).join(SavedStartup, SavedStartup.startup_id == Startup.id)
+        .where(SavedStartup.user_id == current_user.id, Startup.status == "published")
+        .order_by(SavedStartup.id.desc())).all()
+    return render_template("saved.html", startup=startup, saved_startups=rows, active="saved")
 
 
 @bp.route("/payments")

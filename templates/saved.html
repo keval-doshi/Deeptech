@@ -1,0 +1,37 @@
+{% extends "dashboard_base.html" %}
+{% from "_macros.html" import icon, logo_tile %}
+{% block title %}Saved startups{% endblock %}
+
+{% block app %}
+<div class="page-intro">
+  <div>
+    <span class="crumb">Saved</span>
+    <h1>Saved startups</h1>
+    <p>Startups you saved or followed while browsing. Tap <strong>Save</strong> on any startup to add it here.</p>
+  </div>
+</div>
+
+<section class="panel" aria-label="Saved startups">
+  {% for s in saved_startups %}
+  <div class="intro-row saved-row" data-saved-row>
+    <a href="{{ url_for('startups.profile', slug=s.slug) }}">{{ logo_tile(s, 'sm') }}</a>
+    <div class="flex-fill">
+      <div class="row row-wrap justify-between">
+        <a href="{{ url_for('startups.profile', slug=s.slug) }}"><strong>{{ s.name }}</strong></a>
+        {% if s.funding and s.funding.is_raising %}<span class="badge badge-primary">{{ icon('wallet', 'icon-sm') }} Looking for funds</span>{% endif %}
+      </div>
+      <p class="m-0">{{ s.tagline }}</p>
+      <span class="meta">{{ s.category.name }}{% if s.location %} · {{ s.location }}{% endif %}</span>
+    </div>
+    <div class="row">
+      <a class="btn btn-sm btn-ghost" href="{{ url_for('startups.profile', slug=s.slug) }}">View</a>
+      <button class="btn btn-sm btn-ghost save-btn" type="button" data-save-startup="{{ s.id }}" aria-pressed="true"
+              data-saved-text="Saved" data-unsaved-text="Save" aria-label="Remove {{ s.name }} from saved">{{ icon('bookmark', 'icon-sm') }} <span data-save-label>Saved</span></button>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty-mini">{{ icon('bookmark') }}<div><strong>Nothing saved yet</strong>
+    <span>Browse the <a href="{{ url_for('startups.index') }}">startup directory</a> and tap <strong>Save</strong> on any startup to keep it here.</span></div></div>
+  {% endfor %}
+</section>
+{% endblock %}

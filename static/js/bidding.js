@@ -216,7 +216,7 @@
   /* ===================================================================
    * Checkout (shared by review page and "complete payment")
    * =================================================================== */
-  async function startCheckout(bidId) {
+  async function startCheckout(bidId, { onDismiss } = {}) {
     const { checkout } = await api('/api/payments/checkout', { method: 'POST', body: { bid_id: bidId } });
     if (checkout.provider === 'mock') {
       location.href = checkout.redirect_url;
@@ -236,7 +236,12 @@
         // The browser callback only redirects. The server waits for the
         // signed webhook (or queries Razorpay itself) before ranking.
         handler: () => { location.href = checkout.result_url; },
-        modal: { ondismiss: () => toast('Payment window closed. Your bid is held until the checkout window expires.', 'info', 6000) },
+        modal: {
+          ondismiss: () => {
+            toast('Payment window closed. Your bid is held until the checkout window expires.', 'info', 6000);
+            if (onDismiss) onDismiss();
+          },
+        },
       });
       rzp.on('payment.failed', () => { location.href = checkout.result_url; });
       rzp.open();
@@ -274,7 +279,9 @@
       try {
         const { bid } = await api('/api/bids', { method: 'POST', body: { position, amount, idempotency_key: key } });
         setLoading(pay, true, 'Opening secure checkout…');
-        await startCheckout(bid.id);
+        // Closing the payment window sends the founder to the board, where the held
+        // bid shows "Complete payment"; the review page itself can't resume it.
+        await startCheckout(bid.id, { onDismiss: () => { location.href = review.dataset.boardUrl; } });
         try { sessionStorage.removeItem(storeKey); } catch (_) { /* ignore */ }
       } catch (err) {
         setLoading(pay, false);

@@ -1,4 +1,4 @@
-/* DeeptechIndia.in: shared front-end helpers (vanilla JS, no framework).
+/* DeeptechIndia.org: shared front-end helpers (vanilla JS, no framework).
  * Exposes window.DTI with: api, icon, escape, inr, date, toast, confirm,
  * openModal/closeModal, setLoading, showFieldErrors, debounce, uuid.
  * Security note: nothing here is trusted by the server. Every check is

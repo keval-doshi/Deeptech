@@ -353,6 +353,10 @@ class FakeResponse:
     def json(self):
         return self._payload
 
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise payment_service.requests.HTTPError(self.status_code)
+
 
 def test_razorpay_order_and_signed_webhook(app, world, monkeypatch):
     app.config.update(PAYMENT_PROVIDER="razorpay", RAZORPAY_KEY_ID="rzp_test_key", RAZORPAY_KEY_SECRET="secret",
@@ -382,6 +386,47 @@ def test_razorpay_order_and_signed_webhook(app, world, monkeypatch):
     assert db.session.get(Bid, bid["id"]).achieved_position == 2
 
 
+def test_razorpay_reconcile_reports_failed_and_captured_attempts(app, world, monkeypatch):
+    """Without a webhook (e.g. on a laptop) the result page asks Razorpay directly; a failed
+    attempt must end the bid as failed instead of leaving it 'confirming' forever."""
+    from datetime import timedelta
+
+    from models import Payment, utcnow
+    app.config.update(PAYMENT_PROVIDER="razorpay", RAZORPAY_KEY_ID="rzp_test_key", RAZORPAY_KEY_SECRET="secret",
+                      RAZORPAY_WEBHOOK_SECRET="whsec")
+    orders = iter(["order_FAIL", "order_OK"])
+    monkeypatch.setattr(payment_service.requests, "post",
+                        lambda url, auth=None, json=None, timeout=None: FakeResponse({"id": next(orders)}))
+    attempts = {
+        "order_FAIL": [{"id": "pay_F1", "status": "failed", "amount": 90_000, "currency": "INR", "method": "netbanking",
+                        "created_at": 2, "error_description": "Payment was declined by the bank"},
+                       {"id": "pay_F0", "status": "failed", "amount": 90_000, "created_at": 1}],
+        "order_OK": [{"id": "pay_F2", "status": "failed", "amount": 160_000, "created_at": 1},
+                     {"id": "pay_OK", "status": "captured", "amount": 160_000, "currency": "INR", "method": "upi",
+                      "created_at": 2}],
+    }
+    monkeypatch.setattr(payment_service.requests, "get",
+                        lambda url, auth=None, timeout=None: FakeResponse({"items": attempts[url.split("/")[-2]]}))
+    owner = login(app, world.owner_a)
+
+    def bid_and_checkout(position, amount, key):
+        bid = owner.post("/api/bids", json={"position": position, "amount": amount, "idempotency_key": key * 32}).get_json()["bid"]
+        owner.post("/api/payments/checkout", json={"bid_id": bid["id"]})
+        payment = payments_for(bid["id"])[0]
+        payment.created_at = utcnow() - timedelta(minutes=1)  # past the wait for the webhook
+        db.session.commit()
+        return bid["id"]
+
+    failed = bid_and_checkout(2, 900, "f")
+    data = owner.get(f"/api/bids/{failed}").get_json()["bid"]
+    assert data["status"] == "failed"
+    assert db.session.scalar(db.select(Payment).where(Payment.bid_id == failed)).failure_reason == "Payment was declined by the bank"
+
+    paid = bid_and_checkout(1, 1600, "k")
+    data = owner.get(f"/api/bids/{paid}").get_json()["bid"]
+    assert data["payment_status"] == "paid" and data["achieved_position"] == 1
+
+
 def test_razorpay_misconfiguration_fails_safely(app, world):
     app.config.update(PAYMENT_PROVIDER="razorpay", RAZORPAY_KEY_ID="", RAZORPAY_KEY_SECRET="", RAZORPAY_WEBHOOK_SECRET="")
     owner = login(app, world.owner_a)
@@ -394,3 +439,36 @@ def test_maintenance_commands(app, world):
     runner = app.test_cli_runner()
     assert "ranking changes" in runner.invoke(args=["bids", "maintain"]).output
     assert "Checked" in runner.invoke(args=["payments", "reconcile"]).output
+
+
+def test_founder_saved_list_fundraising_and_boost(app, world):
+    founder = login(app, world.owner_a)
+
+    # Saved startups: empty, then shows what the founder saved; hidden listings never appear.
+    assert "Nothing saved yet" in founder.get("/dashboard/saved").get_data(as_text=True)
+    assert founder.post(f"/api/startups/{world.b.id}/save").get_json()["saved"] is True
+    page = founder.get("/dashboard/saved").get_data(as_text=True)
+    assert "Beta Orbit" in page and "Gamma Labs" not in page
+    world.b.status = "draft"
+    db.session.commit()
+    assert "Beta Orbit" not in founder.get("/dashboard/saved").get_data(as_text=True)
+
+    # Dashboard tells a founder who isn't raising how to start, and links to the funding tab.
+    assert founder.put(f"/api/startups/{world.a.id}/funding", json={"is_raising": False}).status_code == 200
+    dash = founder.get("/dashboard").get_data(as_text=True)
+    assert "Looking for investment?" in dash and "/dashboard/profile#funding" in dash
+    assert founder.put(f"/api/startups/{world.a.id}/funding", json={"is_raising": True, "stage": "Seed"}).status_code == 200
+    assert "You're looking for funds" in founder.get("/dashboard").get_data(as_text=True)
+
+    # Boost shortcut in the header goes to Manage bids, for owners only.
+    home = founder.get("/").get_data(as_text=True)
+    assert 'class="btn btn-boost" href="/dashboard/bids"' in home
+    assert "btn-boost" not in login(app, world.investor).get("/").get_data(as_text=True)
+    assert "btn-boost" not in app.test_client().get("/").get_data(as_text=True)
+
+    # Own public profile: Boost instead of Contact/Follow.
+    own = founder.get(f"/startups/{world.a.slug}").get_data(as_text=True)
+    assert "Boost ranking" in own and "data-save-startup" not in own
+
+    # Investors and admins are sent to their own areas.
+    assert login(app, world.investor).get("/dashboard/saved").status_code == 302

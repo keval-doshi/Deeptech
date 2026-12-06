@@ -8,7 +8,7 @@
     <div class="sandbox-note mb-2">
       {{ icon('alert') }}<span><strong>Sandbox payment simulator.</strong> This page exists only in development (PAYMENT_PROVIDER=mock). In production, Razorpay's hosted checkout opens instead.</span>
     </div>
-    <p class="eyebrow">DeeptechIndia.in · Test checkout</p>
+    <p class="eyebrow">{{ site_name }} · Test checkout</p>
     <h1 class="text-xl">{{ payment.amount_paise|paise }}</h1>
     <p class="text-muted">Ranking bid for position #{{ payment.bid.target_position }} · {{ startup.name }}<br><span class="mono">Order {{ payment.provider_order_id }} · Receipt {{ payment.receipt }}</span></p>
     <p class="text-muted text-sm">Choosing an outcome sends a <strong>signed webhook</strong> through the same verification and processing code used for real payments.</p>
