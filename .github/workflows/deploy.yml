@@ -10,18 +10,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, deeptech-production]
     timeout-minutes: 35
     steps:
-      - name: Trigger server deployment
-        env:
-          DEPLOY_KEY: ${{ secrets.DEEPTECH_DEPLOY_SSH_KEY }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -n "$DEPLOY_KEY" || { echo "Missing DEEPTECH_DEPLOY_SSH_KEY"; exit 1; }
-          install -d -m 700 "$HOME/.ssh"
-          printf '%s\n' "$DEPLOY_KEY" > "$HOME/.ssh/deeptech_key"
-          chmod 600 "$HOME/.ssh/deeptech_key"
-          printf '%s\n' '157.173.116.19 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAes2O3N+AfA7AadTFQy2ZRTpX6kJwUW5TMaqviJVn8V' > "$HOME/.ssh/deeptech_known_hosts"
-          ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/deeptech_known_hosts" -i "$HOME/.ssh/deeptech_key" deeptech-deploy@157.173.116.19
+      - name: Run tested deployment on server
+        run: sudo -n /usr/bin/systemctl start deeptech-deploy.service
