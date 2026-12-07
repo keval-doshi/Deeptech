@@ -1,0 +1,17 @@
+name: Deploy Deeptech
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deeptech-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, x64, deeptech-production]
+    timeout-minutes: 35
+    steps:
+      - name: Run tested deployment on server
+        run: sudo -n /usr/bin/systemctl start deeptech-deploy.service
