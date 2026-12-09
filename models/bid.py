@@ -11,7 +11,8 @@ BID_SUPERSEDED = "superseded"
 BID_EXPIRED = "expired"
 BID_CANCELLED = "cancelled"
 BID_FAILED = "failed"
-BID_STATUSES = (BID_PENDING, BID_ACTIVE, BID_SUPERSEDED, BID_EXPIRED, BID_CANCELLED, BID_FAILED)
+BID_REFUNDED = "refunded"  # its money was withdrawn and refunded, so it no longer counts
+BID_STATUSES = (BID_PENDING, BID_ACTIVE, BID_SUPERSEDED, BID_EXPIRED, BID_CANCELLED, BID_FAILED, BID_REFUNDED)
 
 
 class BiddingRules(db.Model):
@@ -53,6 +54,7 @@ class Bid(TimestampMixin, db.Model):
     __table_args__ = (
         db.CheckConstraint(f"status IN {BID_STATUSES}", name="status_valid"),
         db.CheckConstraint("amount_paise > 0", name="amount_positive"),
+        db.CheckConstraint("charge_paise > 0", name="charge_positive"),
         db.CheckConstraint("target_position >= 1", name="position_positive"),
         db.UniqueConstraint("startup_id", "idempotency_key", name="uq_bids_startup_idempotency"),
         # At most one open checkout per startup (partial unique index).
@@ -66,7 +68,13 @@ class Bid(TimestampMixin, db.Model):
     startup_id = db.Column(db.Integer, db.ForeignKey("startups.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), index=True)
     target_position = db.Column(db.Integer, nullable=False)
+    # Bids are cumulative. amount_paise is the startup's *total* bid once this
+    # bid is paid (what the ranking compares); charge_paise is what this bid
+    # costs: the difference over what the startup had already paid. A first bid
+    # charges its full amount, so the two are equal.
     amount_paise = db.Column(db.BigInteger, nullable=False)
+    charge_paise = db.Column(db.BigInteger, nullable=False,
+                             default=lambda ctx: ctx.get_current_parameters()["amount_paise"])
     status = db.Column(db.String(20), nullable=False, default=BID_PENDING)
     idempotency_key = db.Column(db.String(64), nullable=False)
     achieved_position = db.Column(db.Integer)
@@ -80,6 +88,14 @@ class Bid(TimestampMixin, db.Model):
     @property
     def amount_rupees(self):
         return self.amount_paise // 100
+
+    @property
+    def charge_rupees(self):
+        return self.charge_paise // 100
+
+    @property
+    def is_top_up(self):
+        return self.charge_paise < self.amount_paise
 
     @property
     def latest_payment(self):

@@ -22,11 +22,11 @@
     <div class="state">{{ icon('info') }}<h3>Admins can't list startups</h3><p>Sign in with a founder account to create a listing.</p></div>
   {% else %}
   {% if not current_user.is_verified %}
-  <div class="flash flash-info mb-2">{{ icon('info') }}<span>We emailed a verification link to <strong>{{ current_user.email }}</strong>. You can submit now, but you'll need to verify your email before bidding for promoted positions.</span>
+  <div class="flash flash-info mb-2">{{ icon('info') }}<span>We emailed a verification link to <strong>{{ current_user.email }}</strong>. You can submit now. Your listing goes live as soon as you verify your email, and you'll need to verify before bidding for promoted positions.</span>
     <form method="post" action="{{ url_for('auth.resend_verification') }}" class="ml-auto"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-sm btn-ghost" type="submit">Resend email</button></form></div>
   {% endif %}
   <form data-api-form data-action="{{ url_for('startups.api_create') }}" data-method="POST" data-encoding="multipart"
-        data-then="redirect" data-success="Your startup is live!" data-loading-text="Submitting…" enctype="multipart/form-data"
+        data-then="redirect" data-success="Your startup listing is saved!" data-loading-text="Submitting…" enctype="multipart/form-data"
         class="list-form">
     <div>
       <section class="form-section">
@@ -49,7 +49,7 @@
         <div class="form-grid">
           <div class="field"><label for="founded_year" class="required">Founded year</label><input id="founded_year" name="founded_year" type="number" min="1950" max="{{ current_year }}" required></div>
           <div class="field"><label for="team_size" class="required">Team size</label><select id="team_size" name="team_size" required><option value="">Select</option>{% for t in team_sizes %}<option>{{ t }}</option>{% endfor %}</select></div>
-          <div class="field"><label for="city" class="required">City</label><input id="city" name="city" required minlength="2" maxlength="80" autocomplete="address-level2"></div>
+          <div class="field"><label for="city" class="required">City</label><input id="city" name="city" required minlength="2" maxlength="80" autocomplete="address-level2" list="city-options" data-state-field="#state"><span class="hint">Pick a city from the list so your startup shows up on the Startup Map.</span>{% include "_city_options.html" %}</div>
           <div class="field"><label for="state">State</label><input id="state" name="state" maxlength="80" autocomplete="address-level1"></div>
           <div class="field"><label for="website">Website</label><input id="website" name="website" type="url" placeholder="https://"></div>
           <div class="field"><label for="contact_email" class="required">Public contact email</label><input id="contact_email" name="contact_email" type="email" required></div>

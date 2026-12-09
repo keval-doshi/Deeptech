@@ -39,9 +39,16 @@
           <div class="flex-grow"><span class="label">Cover image</span>
             <label class="dropzone mt-1"><img class="preview" src="{{ startup.cover_url }}" alt="Current cover">{{ icon('image') }}<span>Change cover</span><input type="file" name="cover" accept="image/png,image/jpeg,image/webp" data-preview></label></div>
         </div>
-        {% if startup.proof_document_path %}
-        <p class="text-muted" style="font-size:.86rem">{{ icon('file-text', 'icon-sm') }} Proof of company (private): <a class="card-link" href="{{ url_for('startups.proof_document', startup_id=startup.id) }}">{{ startup.proof_document_name }}</a></p>
-        {% endif %}
+        <div class="field mb-2">
+          <span class="label">Proof of company (private)</span>
+          {% if startup.proof_document_path %}
+          <p class="text-muted m-0" style="font-size:.86rem">{{ icon('file-text', 'icon-sm') }} Current: <a class="card-link" href="{{ url_for('startups.proof_document', startup_id=startup.id) }}">{{ startup.proof_document_name }}</a></p>
+          {% endif %}
+          {% if current_user.is_startup_owner_member %}
+          <label for="proof_document" class="text-muted" style="font-size:.86rem">Replace it with a newer document (PDF, PNG, JPG or WebP). Only our team can see it.</label>
+          <input id="proof_document" type="file" name="proof_document" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp">
+          {% endif %}
+        </div>
         <div class="form-grid">
           <div class="field"><label for="name" class="required">Startup name</label><input id="name" name="name" value="{{ startup.name }}" required minlength="2" maxlength="120"></div>
           <div class="field"><label for="category_id" class="required">Category</label><select id="category_id" name="category_id" required>{% for c in categories %}<option value="{{ c.id }}" {% if c.id == startup.category_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
@@ -50,7 +57,7 @@
           <div class="field"><label for="tags">Focus areas</label><input id="tags" name="tags" value="{{ startup.tags }}" maxlength="255"></div>
           <div class="field"><label for="founded_year" class="required">Founded</label><input id="founded_year" name="founded_year" type="number" min="1950" max="{{ current_year }}" value="{{ startup.founded_year or '' }}" required></div>
           <div class="field"><label for="team_size" class="required">Team size</label><select id="team_size" name="team_size" required>{% for t in team_sizes %}<option {% if t == startup.team_size %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
-          <div class="field"><label for="city" class="required">City</label><input id="city" name="city" value="{{ startup.city }}" required></div>
+          <div class="field"><label for="city" class="required">City</label><input id="city" name="city" value="{{ startup.city }}" required minlength="2" maxlength="80" autocomplete="address-level2" list="city-options" data-state-field="#state"><span class="hint">Pick a city from the list so your startup shows up on the Startup Map.</span>{% include "_city_options.html" %}</div>
           <div class="field"><label for="state">State</label><input id="state" name="state" value="{{ startup.state }}"></div>
           <div class="field"><label for="website">Website</label><input id="website" name="website" type="url" value="{{ startup.website or '' }}"></div>
           <div class="field"><label for="contact_email" class="required">Contact email</label><input id="contact_email" name="contact_email" type="email" value="{{ startup.contact_email or '' }}" required></div>

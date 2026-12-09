@@ -1,16 +1,26 @@
 {% extends "base.html" %}
-{% block title %}Image credits{% endblock %}
+{% block title %}Credits{% endblock %}
 {% block content %}
 <section class="page-hero"><div class="container">
-  <h1>Image credits</h1>
-  <p>Demo photography from Wikimedia Commons used with the sample data, under the licences listed. Founder portraits are placeholders from randomuser.me; startup and investor logos are original demo marks.</p>
+  <h1>Credits</h1>
+  <p>Map data, software and demo photography used on this site, under the licences listed. Founder portraits are placeholders from randomuser.me; startup and investor logos are original demo marks.</p>
 </div></section>
 <div class="container section-sm">
+  <h2 class="h3">Startup Map</h2>
+  <div class="table-wrap mb-3"><table class="table">
+    <thead><tr><th>Used for</th><th>Source</th><th>Licence</th></tr></thead>
+    <tbody>
+      <tr><td>State and union territory boundaries</td><td><a href="https://github.com/datameet/maps" target="_blank" rel="noopener noreferrer">DataMeet Community Maps</a> (India, Admin2), simplified</td><td>CC BY 4.0</td></tr>
+      <tr><td>City locations</td><td><a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> (cities with 15,000+ people)</td><td>CC BY 4.0</td></tr>
+      <tr><td>3D drawing</td><td><a href="https://threejs.org/" target="_blank" rel="noopener noreferrer">three.js</a> 0.187.0</td><td>MIT</td></tr>
+    </tbody>
+  </table></div>
+  <h2 class="h3">Photography</h2>
   <div class="table-wrap"><table class="table">
     <thead><tr><th>File</th><th>Title</th><th>Author</th><th>Licence</th></tr></thead>
     <tbody>
     {% for file, c in items %}
-      <tr><td><img src="{{ url_for('static', filename='images/photos/' ~ file) }}" alt="" class="credit-thumb" loading="lazy"></td>
+      <tr><td><img src="{{ url_for('static', filename='images/photos/' ~ file)|small }}" alt="" class="credit-thumb" loading="lazy"></td>
         <td><a href="{{ c.source }}" target="_blank" rel="noopener noreferrer">{{ c.title.replace('File:', '') }}</a></td>
         <td>{{ c.author or 'Unknown' }}</td><td>{{ c.license }}</td></tr>
     {% else %}<tr><td colspan="4" class="text-muted">No credited images.</td></tr>{% endfor %}

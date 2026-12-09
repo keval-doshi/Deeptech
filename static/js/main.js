@@ -153,14 +153,26 @@
   DTI.setLoading = function (btn, loading, text) {
     if (!btn) return;
     if (loading) {
-      btn.dataset.label = btn.innerHTML;
+      // Keep the original label: a second call (e.g. a new step's text)
+      // must not save the spinner as the label to restore.
+      if (!btn.hasAttribute('data-loading')) btn.dataset.label = btn.innerHTML;
+      btn.setAttribute('data-loading', '');
       btn.disabled = true;
       btn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>${DTI.escape(text || 'Please wait…')}</span>`;
     } else {
+      btn.removeAttribute('data-loading');
       btn.disabled = false;
       if (btn.dataset.label) btn.innerHTML = btn.dataset.label;
     }
   };
+
+  // Pressing Back restores a page from the browser's cache exactly as it was
+  // left, spinners included. Reset any button still showing "loading".
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    document.querySelectorAll('[data-loading]').forEach((btn) => DTI.setLoading(btn, false));
+    document.dispatchEvent(new CustomEvent('dti:restored'));
+  });
 
   DTI.clearFieldErrors = function (form) {
     form.querySelectorAll('.has-error').forEach((f) => f.classList.remove('has-error'));
@@ -271,6 +283,21 @@
     const open = nav.classList.toggle('open');
     navToggle.setAttribute('aria-expanded', String(open));
   });
+  document.addEventListener('keydown', (e) => {
+    const nav = document.getElementById('main-nav');
+    if (e.key !== 'Escape' || !navToggle || !nav?.classList.contains('open')) return;
+    nav.classList.remove('open');
+    navToggle.setAttribute('aria-expanded', 'false');
+    navToggle.focus();
+  });
+
+  // On narrow screens the dashboard sidebar is a sideways-scrolling tab row:
+  // start it scrolled so the current page's tab is visible.
+  const sidebar = document.querySelector('.sidebar');
+  const currentTab = sidebar?.querySelector('.side-link[aria-current="page"]');
+  if (currentTab && sidebar.scrollWidth > sidebar.clientWidth) {
+    sidebar.scrollLeft = Math.max(currentTab.offsetLeft - sidebar.offsetLeft - 12, 0);
+  }
 
   // Flash dismiss
   document.addEventListener('click', (e) => {
@@ -281,7 +308,7 @@
   /* ---- Generic tabs: <div data-tabs> [role=tab][aria-controls] ------- */
   document.querySelectorAll('[data-tabs]').forEach((list) => {
     const tabs = [...list.querySelectorAll('[role="tab"][aria-controls]')];
-    const select = (tab, focus) => {
+    const select = (tab, focus, updateUrl = true) => {
       tabs.forEach((t) => {
         const on = t === tab;
         t.setAttribute('aria-selected', String(on));
@@ -290,7 +317,9 @@
         if (panel) panel.hidden = !on;
       });
       if (focus) tab.focus();
-      if (list.dataset.tabs === 'hash') history.replaceState(null, '', '#' + tab.getAttribute('aria-controls'));
+      // Not on first load: a fragment added before the page finishes loading
+      // makes the browser jump down to that panel.
+      if (updateUrl && list.dataset.tabs === 'hash') history.replaceState(null, '', '#' + tab.getAttribute('aria-controls'));
       tab.dispatchEvent(new CustomEvent('tab:shown', { bubbles: true }));
     };
     tabs.forEach((tab, i) => {
@@ -301,7 +330,7 @@
       });
     });
     const fromHash = () => tabs.find((t) => '#' + t.getAttribute('aria-controls') === location.hash);
-    select(fromHash() || tabs.find((t) => t.getAttribute('aria-selected') === 'true') || tabs[0]);
+    select(fromHash() || tabs.find((t) => t.getAttribute('aria-selected') === 'true') || tabs[0], false, false);
     window.addEventListener('hashchange', () => { const tab = fromHash(); if (tab) select(tab); });
   });
 

@@ -6,7 +6,7 @@ until another startup outbids it. Because it is recomputed from
 the database while holding the bidding-rules row lock, concurrent payments
 cannot leave the order in an inconsistent state.
 """
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from extensions import db
 from models import Bid, BiddingRules, RankingEvent, RankingPosition, Startup, utcnow
@@ -53,7 +53,8 @@ def recompute_rankings(rules, now=None):
     new_positions = {bid.startup_id: (index, bid) for index, bid in enumerate(ordered, start=1)}
     old_positions = {row.startup_id: row.position for row in db.session.scalars(select(RankingPosition))}
 
-    db.session.execute(RankingPosition.__table__.delete())
+    # ORM delete so rows already loaded in this session are dropped from it too.
+    db.session.execute(delete(RankingPosition))
     db.session.flush()
     for startup_id, (position, bid) in new_positions.items():
         db.session.add(RankingPosition(position=position, startup_id=startup_id, bid_id=bid.id, updated_at=now))

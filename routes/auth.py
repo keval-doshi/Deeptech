@@ -10,10 +10,11 @@ from sqlalchemy import select
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from extensions import db, limiter
-from models import InvestorProfile, PlatformSetting, User, utcnow
+from models import InvestorProfile, PlatformSetting, Startup, StartupMember, User, utcnow
+from models.startup import STATUS_PENDING, STATUS_PUBLISHED
 from models.user import PUBLIC_SIGNUP_ROLES, ROLE_INVESTOR
 from services.audit_service import audit
-from services.notification_service import send_email
+from services.notification_service import notify_admins, send_email
 from utils.validation import ValidationError, Validator
 
 bp = Blueprint("auth", __name__)
@@ -162,11 +163,28 @@ def verify_email(token):
     if user is None or user.email != data.get("email"):
         flash("That verification link is invalid.", "error")
         return redirect(url_for("startups.index"))
+    published = []
     if not user.is_verified:
         user.email_verified_at = utcnow()
+        published = _publish_held_listings(user)
         db.session.commit()
-    flash("Email verified. Thank you!", "success")
+    flash("Email verified. Your listing is now live." if published else "Email verified. Thank you!", "success")
     return redirect(home_for(user) if current_user.is_authenticated else url_for("auth.login"))
+
+
+def _publish_held_listings(user):
+    """Listings created before the owner verified their email go live now.
+    Only 'pending' ones: a listing an admin unpublished (draft) stays down."""
+    startups = db.session.scalars(
+        select(Startup).join(StartupMember, StartupMember.startup_id == Startup.id)
+        .where(StartupMember.user_id == user.id, StartupMember.role == "owner",
+               Startup.status == STATUS_PENDING)).all()
+    for startup in startups:
+        startup.status = STATUS_PUBLISHED
+        startup.published_at = utcnow()
+        audit("startup.published_on_verification", "startup", startup.id, actor=user)
+        notify_admins("New startup listed", startup.name, "/admin#startups", "review")
+    return startups
 
 
 @bp.route("/resend-verification", methods=["POST"])
@@ -221,6 +239,6 @@ def reset_password(token):
             user.set_password(password)
             audit("user.password_reset", "user", user.id, actor=user)
             db.session.commit()
-            flash("Password updated. Please sign in.", "success")
+            flash("Password updated and all devices signed out. Please sign in.", "success")
             return redirect(url_for("auth.login"))
     return render_template("reset_password.html", errors=errors), (400 if errors else 200)

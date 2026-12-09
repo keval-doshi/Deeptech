@@ -45,6 +45,7 @@
       <nav class="main-nav" id="main-nav" aria-label="Main">
         <a href="{{ url_for('funding.index') }}" {% if request.endpoint == 'funding.index' %}aria-current="page"{% endif %}>Looking for Funds</a>
         <a href="{{ url_for('investors.workspace') }}" {% if request.endpoint == 'investors.workspace' %}aria-current="page"{% endif %}>Investors</a>
+        <a href="{{ url_for('startup_map.index') }}" {% if request.endpoint == 'startup_map.index' %}aria-current="page"{% endif %}>Startup Map</a>
         <div class="nav-mobile-extra">
           <a href="{{ url_for('startups.index', _anchor='search') }}" data-search-link>{{ icon('search') }} Search startups</a>
           {% if not current_user.is_authenticated %}
@@ -129,6 +130,7 @@
           <h4>Discover</h4>
           <a href="{{ url_for('startups.directory') }}">All startups</a>
           <a href="{{ url_for('funding.index') }}">Looking for funds</a>
+          <a href="{{ url_for('startup_map.index') }}">Startup map</a>
         </div>
         <div>
           <h4>For founders</h4>
@@ -154,7 +156,7 @@
       </div>
       <div class="footer-bottom">
         <span>© {{ current_year }} {{ site_name }}{% if legal_entity %}, operated by {{ legal_entity }}{% endif %}. Promoted positions are paid placements and are labelled as such.</span>
-        <span><a href="{{ url_for('startups.credits') }}">Image credits</a> · Made in India</span>
+        <span><a href="{{ url_for('startups.credits') }}">Credits</a> · Made in India</span>
       </div>
     </div>
   </footer>

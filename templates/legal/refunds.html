@@ -3,19 +3,27 @@
 {% block legal %}
 <p>This policy covers payments for promoted positions on {{ site_name }}, a service provided by {{ entity }}. Listing a startup is free.</p>
 
-<h2>No refunds</h2>
-<p>All payments for promoted positions are final. Once your payment is confirmed, it can't be cancelled or refunded, in full or in part. This includes when:</p>
+<h2>When you can get a refund</h2>
+<p>If your payment is confirmed but doesn't get you the position you paid for (because other startups' payments were confirmed while you were paying), you can choose:</p>
+<ul>
+  <li><strong>Keep it.</strong> The payment stays in your total bid, and to move up you only pay the difference.</li>
+  <li><strong>Ask for it back</strong> within 7 days of the payment, from the payment's details page. The payment stops counting towards your ranking as soon as you ask, so your position may change, and the request can't be undone.</li>
+</ul>
+<p>We review refund requests within 2 working days and refund the full payment to your original payment method through Razorpay. Your bank usually takes 5–7 working days to show it.</p>
+
+<h2>Otherwise, payments are final</h2>
+<p>Apart from the case above and payment errors (below), payments for promoted positions are final once confirmed. They can't be cancelled or refunded, in full or in part, including when:</p>
 <ul>
   <li>Another startup later outbids you and your position drops or you leave the promoted list.</li>
-  <li>You place a higher bid. Each new bid is paid in full and replaces your previous one, and earlier payments don't count towards it.</li>
+  <li>You raise your bid. Your earlier payments stay in your total bid; they are not refunded separately.</li>
   <li>You change your mind, stop using the service or delete your account.</li>
   <li>We remove or unlist your startup because it broke our <a href="{{ url_for('pages.terms') }}">Terms of Use</a>.</li>
 </ul>
 <p>Please check the position and amount carefully before you pay.</p>
 
 <h2>Cancelling before you pay</h2>
-<p>You can cancel at any time before payment by closing or leaving the checkout. If a payment fails or you don't complete it, you aren't charged and no position is applied. If your bank shows a temporary hold after a failed attempt, your bank releases it.</p>
+<p>You can cancel at any time before payment by closing or leaving the checkout. If a payment fails or you don't complete it, you aren't charged and no position is applied. If your bank shows a debit or hold after a failed attempt, your bank normally returns it within 5–7 working days. If it doesn't, use <em>Money taken from your bank anyway?</em> on the payment's details page and give us the Razorpay payment ID (it starts with pay_). We check with Razorpay within 2 working days: if Razorpay did receive the money, we apply it to your ranking or refund it.</p>
 
 <h2>Payment errors</h2>
-<p>This policy doesn't stop us correcting a technical error. Email <a href="mailto:{{ support_email }}">{{ support_email }}</a> with the receipt number from your payments page if you were charged twice for the same bid, were charged a different amount from the one you confirmed, or paid but didn't receive a position. We will check the payment records and return any amount taken in error to the original payment method through Razorpay. How long it takes to appear depends on your bank.</p>
+<p>This policy doesn't stop us correcting a technical error. Email <a href="mailto:{{ support_email }}">{{ support_email }}</a> with the receipt number from your payments page if you were charged twice for the same bid or were charged a different amount from the one you confirmed. We will check the payment records and return any amount taken in error to the original payment method through Razorpay. How long it takes to appear depends on your bank.</p>
 {% endblock %}

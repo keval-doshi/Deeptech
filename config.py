@@ -16,13 +16,17 @@ def _bool(name, default=False):
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
-def _database_url():
-    url = os.environ.get("DATABASE_URL", "")
+def _normalise_db_url(url):
     # Some hosts still hand out the legacy "postgres://" scheme. Name the installed
     # driver too: SQLAlchemy's default for plain "postgresql://" is not psycopg2.
     for scheme in ("postgres://", "postgresql://"):
         if url.startswith(scheme):
             url = url.replace(scheme, "postgresql+psycopg2://", 1)
+    return url
+
+
+def _database_url():
+    url = _normalise_db_url(os.environ.get("DATABASE_URL", ""))
     return url or "sqlite:///" + os.path.join(BASE_DIR, "instance", "deeptechindia.db")
 
 
@@ -104,7 +108,7 @@ class DevelopmentConfig(Config):
 class TestingConfig(Config):
     TESTING = True
     SECRET_KEY = "test-secret"
-    SQLALCHEMY_DATABASE_URI = os.environ.get("TEST_DATABASE_URL", "sqlite://")  # CI also runs the tests on PostgreSQL
+    SQLALCHEMY_DATABASE_URI = _normalise_db_url(os.environ.get("TEST_DATABASE_URL", "")) or "sqlite://"  # CI also runs on PostgreSQL
     SQLALCHEMY_ENGINE_OPTIONS = {}
     WTF_CSRF_ENABLED = False
     RATELIMIT_ENABLED = False

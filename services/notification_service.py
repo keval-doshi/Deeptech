@@ -2,6 +2,7 @@ import html
 import logging
 import re
 import smtplib
+import time
 from email.message import EmailMessage
 
 from flask import current_app
@@ -31,6 +32,12 @@ def notify_admins(title, body="", link=None, kind="alert"):
     admin_ids = db.session.scalars(db.select(User.id).where(User.role == "admin", User.active.is_(True))).all()
     for user_id in admin_ids:
         notify(user_id, title, body, link, kind)
+
+
+def email_admins(subject, body):
+    """Email every active admin (rare, important events such as refund requests)."""
+    emails = db.session.scalars(db.select(User.email).where(User.role == "admin", User.active.is_(True))).all()
+    return sum(1 for email in emails if send_email(email, subject, body))
 
 
 def _email_html(subject, body):
@@ -66,14 +73,23 @@ def send_email(to, subject, body):
     message["Subject"] = subject
     message.set_content(body)
     message.add_alternative(_email_html(subject, body), subtype="html")
-    try:
-        with smtplib.SMTP(cfg["MAIL_SERVER"], cfg["MAIL_PORT"], timeout=15) as smtp:
-            if cfg.get("MAIL_USE_TLS"):
-                smtp.starttls()
-            if cfg.get("MAIL_USERNAME"):
-                smtp.login(cfg["MAIL_USERNAME"], cfg["MAIL_PASSWORD"])
-            smtp.send_message(message)
-        return True
-    except (OSError, smtplib.SMTPException):
-        log.exception("Failed to send email to %s", to)
-        return False
+    for attempt in (1, 2):
+        try:
+            with smtplib.SMTP(cfg["MAIL_SERVER"], cfg["MAIL_PORT"], timeout=15) as smtp:
+                if cfg.get("MAIL_USE_TLS"):
+                    smtp.starttls()
+                if cfg.get("MAIL_USERNAME"):
+                    smtp.login(cfg["MAIL_USERNAME"], cfg["MAIL_PASSWORD"])
+                smtp.send_message(message)
+            return True
+        except (smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected) as exc:
+            # Gmail answers "421 Server busy" now and then; one quick retry usually gets through.
+            if attempt == 1:
+                log.warning("Email to %s deferred (%s); retrying once", to, exc)
+                time.sleep(2)
+                continue
+            log.exception("Failed to send email to %s", to)
+        except (OSError, smtplib.SMTPException):
+            log.exception("Failed to send email to %s", to)
+            break
+    return False

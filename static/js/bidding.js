@@ -1,8 +1,9 @@
 /* Private bidding dashboard: position board, bid review + checkout,
  * payment result polling and bid history.
  *
- * Every amount here is computed and re-validated by the server. The
- * client-side checks only give fast feedback.
+ * Bids are cumulative: a startup's bid is the total it has paid, and moving
+ * up costs only the difference. Every amount here is computed and
+ * re-validated by the server. The client-side checks only give fast feedback.
  */
 (function () {
   'use strict';
@@ -10,9 +11,11 @@
 
   const STATUS_LABEL = {
     active: 'Active', outbid: 'Outbid', pending_payment: 'Awaiting payment', superseded: 'Superseded',
-    expired: 'Expired', cancelled: 'Cancelled', failed: 'Failed',
+    expired: 'Expired', cancelled: 'Cancelled', failed: 'Failed', refunded: 'Refunded',
   };
   const statusPill = (s) => `<span class="status status-${escape(s)}">${escape(STATUS_LABEL[s] || s)}</span>`;
+  // "₹700", or "₹200 (total ₹700)" for a payment that raised an earlier bid
+  const paidLabel = (b) => (b.payment_amount < b.amount ? `${inr(b.payment_amount)} (total ${inr(b.amount)})` : inr(b.amount));
   const crownClass = (p) => (p <= 3 ? `c${p}` : '');
 
   /* ===================================================================
@@ -24,11 +27,15 @@
     let rules = null;
     const BID_UNIT = 100; // rupees; the server enforces the same rule
     let pending = null;
+    let paidTotal = 0; // what this startup has paid so far: every new payment adds to it
     const set = (sel, html) => { const el = board.querySelector(sel); if (el) el.innerHTML = html; };
     const rankBadge = (p) => `<span class="pr-rank ${crownClass(p)}">${icon('crown', 'pr-crown')}<b>#${p}</b></span>`;
 
+    const totalHint = (pay) => (paidTotal ? `${inr(paidTotal)} paid + ${inr(pay)} = <b>${inr(paidTotal + pay)}</b> total` : '');
+
     const renderRows = (data) => {
       const { positions } = data.board;
+      paidTotal = data.board.current_bid || 0;
       if (!positions.length) {
         rowsEl.innerHTML = `<div class="state">${icon('gavel')}<h3>No positions yet</h3><p>Be the first to bid.</p></div>`;
         return;
@@ -41,7 +48,7 @@
         if (p.is_mine) {
           return `<div class="pr is-mine" role="listitem">
             ${rankBadge(p.position)}
-            <div class="pr-cell"><span class="pr-label">Your confirmed bid</span>${qualifying}</div>
+            <div class="pr-cell"><span class="pr-label">Your total bid</span>${qualifying}</div>
             <div class="pr-cell pr-hide-sm"><span class="pr-label">Status</span><span class="pr-you">${icon('check', 'icon-sm')} You hold this spot</span></div>
             <div class="pr-action"><span class="pr-tag">You</span></div>
           </div>`;
@@ -54,25 +61,27 @@
             <div class="pr-action"><span class="pr-note">Below your spot</span></div>
           </div>`;
         }
+        const youPay = paidTotal ? `<small class="pr-pay">You pay ${inr(p.minimum_payment)}</small>` : '';
         if (!p.eligible) {
           return `<div class="pr is-locked" role="listitem">
             ${rankBadge(p.position)}
             <div class="pr-cell"><span class="pr-label">Qualifying bid</span>${qualifying}</div>
-            <div class="pr-cell"><span class="pr-label">Minimum next bid</span><span class="pr-amount">${inr(p.minimum_next_bid)}</span><small>${diff}</small></div>
+            <div class="pr-cell"><span class="pr-label">Minimum bid</span><span class="pr-amount">${inr(p.minimum_next_bid)}</span><small>${diff}</small>${youPay}</div>
             <div class="pr-action"><button class="btn btn-ghost btn-sm" type="button" disabled title="${escape(data.board.blocked_message || '')}">${icon('lock', 'icon-sm')} Locked</button></div>
           </div>`;
         }
-        return `<div class="pr" role="listitem" data-position="${p.position}" data-min="${p.minimum_next_bid}">
+        return `<div class="pr" role="listitem" data-position="${p.position}" data-min="${p.minimum_payment}">
           ${rankBadge(p.position)}
           <div class="pr-cell"><span class="pr-label">Qualifying bid</span>${qualifying}</div>
-          <div class="pr-cell"><span class="pr-label">Minimum next bid</span><span class="pr-amount accent">${inr(p.minimum_next_bid)}</span><small>${diff}</small></div>
+          <div class="pr-cell"><span class="pr-label">Minimum bid</span><span class="pr-amount accent">${inr(p.minimum_next_bid)}</span><small>${diff}</small>${youPay}</div>
           <div class="pr-action">
             <div class="pr-bid">
               <div class="input-prefix bid-input"><span>₹</span>
-                <input type="number" inputmode="numeric" min="${p.minimum_next_bid}" max="${rules.max_bid}" step="${BID_UNIT}" value="${p.minimum_next_bid}"
-                       aria-label="Your bid for position ${p.position}"></div>
+                <input type="number" inputmode="numeric" min="${p.minimum_payment}" max="${rules.max_bid}" step="${BID_UNIT}" value="${p.minimum_payment}"
+                       aria-label="${paidTotal ? 'Amount to pay now' : 'Your bid'} for position ${p.position}"></div>
               <button class="btn btn-primary" type="button" data-place-bid>Bid for #${p.position} ${icon('arrow-right', 'icon-sm')}</button>
             </div>
+            <span class="bid-total" data-bid-total>${totalHint(p.minimum_payment)}</span>
             <span class="bid-error" aria-live="polite"></span>
           </div>
         </div>`;
@@ -90,7 +99,7 @@
       set('[data-views]', `${s.views.toLocaleString('en-IN')}<small class="${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(s.views_change_pct)}%</small>`);
       set('[data-updated]', `Updated ${date(b.updated_at)}`);
       const r = b.rules;
-      set('[data-rules-text]', `Opening bid <b>${inr(r.opening_bid)}</b> · steps of <b>${inr(r.increment)}</b> · you keep your spot <b>until you're outbid</b>`);
+      set('[data-rules-text]', `Opening bid <b>${inr(r.opening_bid)}</b> · steps of <b>${inr(r.increment)}</b> · bids add up, so you <b>only pay the difference</b> · you keep your spot <b>until you're outbid</b>`);
     };
 
     const renderLadder = (data) => {
@@ -113,7 +122,7 @@
         <li class="tl-item tl-${escape(b.display_status)}">
           <span class="tl-dot"></span>
           <div class="tl-body">
-            <div class="tl-top"><strong>${inr(b.amount)} for #${b.target_position}</strong>${statusPill(b.display_status)}</div>
+            <div class="tl-top"><strong>${paidLabel(b)} for #${b.target_position}</strong>${statusPill(b.display_status)}</div>
             <span class="tl-time">${date(b.created_at)}</span>
           </div>
         </li>`).join('');
@@ -138,8 +147,9 @@
       const banner = board.querySelector('[data-pending-banner]');
       banner.classList.toggle('hidden', !pending);
       if (pending) {
+        const total = pending.payment_amount < pending.amount ? ` (total bid ${inr(pending.amount)})` : '';
         board.querySelector('[data-pending-text]').textContent =
-          `You have a ${inr(pending.amount)} bid for #${pending.target_position} awaiting payment (held until ${date(pending.checkout_expires_at)}).`;
+          `Your bid for #${pending.target_position} is awaiting a payment of ${inr(pending.payment_amount)}${total}. It's held until ${date(pending.checkout_expires_at)}.`;
       }
     };
 
@@ -172,9 +182,10 @@
       let message = '';
       if (!/^\d+$/.test(raw)) message = 'Enter a whole rupee amount.';
       else if (+raw < min) message = `Minimum is ${inr(min)}.`;
-      else if (+raw % BID_UNIT) message = `Bids must be in multiples of ${inr(BID_UNIT)}.`;
-      else if (rules && +raw > rules.max_bid) message = `Maximum is ${inr(rules.max_bid)}.`;
+      else if (+raw % BID_UNIT) message = `Payments must be in multiples of ${inr(BID_UNIT)}.`;
+      else if (rules && +raw > rules.max_bid) message = `A single payment can be at most ${inr(rules.max_bid)}.`;
       error.textContent = message;
+      row.querySelector('[data-bid-total]').innerHTML = message ? '' : totalHint(+raw);
       row.querySelector('.bid-input').classList.toggle('invalid', !!message);
       return message ? null : +raw;
     };
@@ -210,6 +221,7 @@
     });
 
     load();
+    document.addEventListener('dti:restored', () => load());  // back from checkout: refresh the board
     setInterval(() => { if (!document.hidden) load(); }, 60000);
   }
 
@@ -271,7 +283,12 @@
       try { sessionStorage.setItem(storeKey, key); } catch (_) { /* ignore */ }
     }
 
-    terms.addEventListener('change', () => { pay.disabled = !terms.checked; });
+    // The browser may restore the checkbox ticked (reload, Back), so derive
+    // the button state from it now and whenever the page is restored.
+    const syncPay = () => { if (!pay.hasAttribute('data-loading')) pay.disabled = !terms.checked; };
+    syncPay();
+    document.addEventListener('dti:restored', syncPay);
+    terms.addEventListener('change', syncPay);
     pay.addEventListener('click', async () => {
       if (!terms.checked) return;
       errorEl.textContent = '';
@@ -301,19 +318,26 @@
   if (result) {
     const id = result.dataset.bidId;
     let attempts = 0;
+    // Rendered while still confirming? Then reload once when it settles, so the refund / report options appear.
+    let wasPending = result.dataset.initialStatus === 'pending_payment';
     const show = (bid) => {
-      const paid = bid.payment_status === 'paid';
-      const view = paid ? 'active'
+      const paid = bid.payment_status === 'paid' && !bid.needs_refund;
+      const view = bid.refunded ? 'refunded'
+        : bid.needs_refund ? 'refund'
+        : paid ? 'active'
         : bid.status === 'pending_payment' ? 'pending'
         : bid.status === 'failed' ? 'failed' : 'closed';
       result.querySelectorAll('[data-result-view]').forEach((el) => { el.hidden = el.dataset.resultView !== view; });
-      result.querySelector('[data-status-text]').textContent = paid ? 'Paid' : (STATUS_LABEL[bid.status] || bid.status);
+      result.querySelector('[data-status-text]').textContent = bid.refunded ? 'Refunded'
+        : bid.needs_refund ? 'Refund pending'
+        : paid ? 'Paid' : (STATUS_LABEL[bid.status] || bid.status);
       if (bid.receipt) result.querySelector('[data-receipt]').textContent = bid.receipt;
       if (paid) {
         const text = result.querySelector('[data-active-text]');
         if (bid.achieved_position === bid.target_position) text.textContent = `You're now ranked #${bid.achieved_position}. You keep this spot until another startup outbids you.`;
-        else if (bid.achieved_position) text.textContent = `Another bid was confirmed first, so you're ranked #${bid.achieved_position}. You can top up from Manage Bids.`;
-        else text.textContent = 'Payment received. Our team will contact you about your placement.';
+        else if (bid.achieved_position && bid.achieved_position < bid.target_position) text.textContent = `Positions changed while you paid, so you're now ranked #${bid.achieved_position}, above the #${bid.target_position} you aimed for.`;
+        else if (bid.achieved_position) text.textContent = `Other bids were confirmed while you paid, so you're ranked #${bid.achieved_position} instead of #${bid.target_position}. To move up you only pay the difference, from Manage Bids.`;
+        else text.textContent = 'Payment received, but other bids were confirmed while you paid, so it no longer places in the paid positions. It still counts towards your total bid.';
       }
       return view;
     };
@@ -321,7 +345,13 @@
       attempts += 1;
       try {
         const { bid } = await api(`/api/bids/${id}`);
-        if (show(bid) === 'pending' && attempts < 40) setTimeout(poll, Math.min(1500 * attempts, 8000));
+        const view = show(bid);
+        if (view === 'pending') {
+          wasPending = true;
+          if (attempts < 40) setTimeout(poll, Math.min(1500 * attempts, 8000));
+        } else if (wasPending) {
+          location.reload(); // settled: reload once so refund / report options for this outcome appear
+        }
       } catch (err) {
         if (attempts < 40) setTimeout(poll, 5000);
       }
@@ -339,7 +369,7 @@
     const filter = history.querySelector('[data-history-status]');
     let page = 1;
     const load = async () => {
-      rows.innerHTML = '<tr><td colspan="7"><div class="skeleton sk-table-row"></div></td></tr>';
+      rows.innerHTML = '<tr><td colspan="8"><div class="skeleton sk-table-row"></div></td></tr>';
       try {
         const q = new URLSearchParams({ page });
         if (filter.value) q.set('status', filter.value);
@@ -348,19 +378,20 @@
         history.querySelector('[data-history-summary]').textContent = `${data.total} bid${data.total === 1 ? '' : 's'}`;
         rows.innerHTML = data.items.length ? data.items.map((b) => `
           <tr>
-            <td>${date(b.created_at)}</td>
-            <td>#${b.target_position}</td>
-            <td>${b.achieved_position ? '#' + b.achieved_position : '—'}</td>
-            <td class="num"><strong>${inr(b.amount)}</strong></td>
-            <td>${b.payment_status ? `<span class="status status-${escape(b.payment_status)}">${escape(b.payment_status)}</span>` : '—'}</td>
-            <td>${statusPill(b.display_status)}</td>
+            <td data-label="Placed">${date(b.created_at)}</td>
+            <td data-label="Target">#${b.target_position}</td>
+            <td data-label="Achieved">${b.achieved_position ? '#' + b.achieved_position : '—'}</td>
+            <td data-label="Amount" class="num"><strong>${inr(b.payment_amount)}</strong></td>
+            <td data-label="Total bid" class="num">${inr(b.amount)}</td>
+            <td data-label="Payment">${b.payment_status ? `<span class="status status-${escape(b.payment_status)}">${escape(b.payment_status)}</span>` : '—'}</td>
+            <td data-label="Status">${statusPill(b.display_status)}</td>
             <td>${b.receipt ? `<a href="/dashboard/bids/result/${b.id}" class="card-link">Details</a>` : ''}</td>
           </tr>`).join('')
-          : `<tr><td colspan="7"><div class="state">${icon('history')}<h3>No bids found</h3><p>Bids you place will appear here.</p></div></td></tr>`;
+          : `<tr><td colspan="8"><div class="state">${icon('history')}<h3>No bids found</h3><p>Bids you place will appear here.</p></div></td></tr>`;
         pages.innerHTML = data.pages > 1 ? Array.from({ length: data.pages }, (_, i) =>
           `<button type="button" data-p="${i + 1}" ${i + 1 === data.page ? 'aria-current="page"' : ''}>${i + 1}</button>`).join('') : '';
       } catch (err) {
-        rows.innerHTML = `<tr><td colspan="7"><div class="state error">${icon('alert')}<p>${escape(err.message)}</p></div></td></tr>`;
+        rows.innerHTML = `<tr><td colspan="8"><div class="state error">${icon('alert')}<p>${escape(err.message)}</p></div></td></tr>`;
       }
     };
     filter.addEventListener('change', () => { page = 1; load(); });

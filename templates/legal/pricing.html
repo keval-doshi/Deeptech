@@ -18,16 +18,16 @@
 
 <h2>How the price of a promoted position is set</h2>
 <ul>
-  <li>Each position goes to the highest confirmed bid. An empty position starts at ₹{{ opening }}.</li>
+  <li>Your bid is the total you have paid. Each position goes to the highest total. An empty position starts at ₹{{ opening }}.</li>
   <li>To take a position that is already held, you bid at least ₹{{ step }} more than the bid holding it. Your startup dashboard shows the minimum for every position.</li>
-  <li>Every bid is a whole multiple of ₹100, for example ₹100, ₹200 or ₹300.</li>
+  <li>Every payment is a whole multiple of ₹100, for example ₹100, ₹200 or ₹300.</li>
   <li>You pay once. There is no monthly fee, and you keep the position until another startup outbids you.</li>
-  <li>A new bid is paid in full and replaces your previous one. Earlier payments don't count towards it.</li>
+  <li>Bids add up. When you raise your bid you pay only the difference, because what you have already paid counts towards your new total. For example, if you have paid ₹500 and a position needs ₹700, you pay ₹200.</li>
   <li>Bid amounts stay private. Other startups and visitors see only the "Promoted" label and the position.</li>
 </ul>
 
 <h2>Payment</h2>
 <p>Payments are made in Indian rupees through Razorpay, using the methods Razorpay offers at checkout, such as UPI, cards and net banking. The amount shown at checkout is the total you pay, including taxes. Card and bank details go directly to Razorpay and never reach our servers.</p>
 
-<p>All payments are final, as set out in our <a href="{{ url_for('pages.refunds') }}">Cancellation &amp; Refund Policy</a>. The full rules for promoted positions are in our <a href="{{ url_for('pages.promoted_terms') }}">Promoted Listing Terms</a>.</p>
+<p>Payments are final, except that a payment which doesn't get you the position you paid for can be refunded on request within 7 days, as set out in our <a href="{{ url_for('pages.refunds') }}">Cancellation &amp; Refund Policy</a>. The full rules for promoted positions are in our <a href="{{ url_for('pages.promoted_terms') }}">Promoted Listing Terms</a>.</p>
 {% endblock %}

@@ -22,13 +22,15 @@
   </div>
   <div class="dash-stats">
     <div><span>Promoted rank</span><strong>{% if position %}<span class="hs-crown {{ 'c' ~ position if position <= 3 }}">{{ icon('crown') }}</span>#{{ position }}{% else %}<span class="hs-dim">Unranked</span>{% endif %}</strong></div>
-    <div><span>Current bid</span><strong>{{ current_bid|inr if current_bid else '—' }}</strong></div>
+    <div><span>Total bid</span><strong>{{ current_bid|inr if current_bid else '—' }}</strong></div>
     <div><span>Profile views · 30d</span><strong>{{ "{:,}".format(stats.views) }}<small class="{{ 'up' if stats.change_pct >= 0 else 'down' }}">{{ '▲' if stats.change_pct >= 0 else '▼' }} {{ stats.change_pct|abs }}%</small></strong></div>
     <div><span>Pending introductions</span><strong>{{ pending_intros }}</strong></div>
   </div>
 </section>
 
-{% if startup.status != 'published' %}
+{% if startup.status == 'pending' and not current_user.is_verified %}
+<div class="alert-bar warning">{{ icon('mail') }} <span>Your listing goes live as soon as you verify <strong>{{ current_user.email }}</strong>. Use the link we emailed you.</span></div>
+{% elif startup.status != 'published' %}
 <div class="alert-bar warning">{{ icon('alert') }} <span>Your listing is <strong>not public</strong> right now, so it doesn't appear in the directory or the paid ranking. Contact support for details.</span></div>
 {% endif %}
 
@@ -85,7 +87,7 @@
             <button class="btn btn-sm btn-ghost" type="button" data-intro-respond="declined">Decline</button>
           </div>
           {% elif intro.status == 'accepted' %}
-          <span class="meta">{{ icon('mail') }} <a href="mailto:{{ intro.investor.user.email }}">{{ intro.investor.user.email }}</a></span>
+          {% if intro.investor.user.is_active %}<span class="meta">{{ icon('mail') }} <a href="mailto:{{ intro.investor.user.email }}">{{ intro.investor.user.email }}</a></span>{% else %}<span class="meta text-muted">This investor's account is closed.</span>{% endif %}
           {% endif %}
         </div>
       </div>

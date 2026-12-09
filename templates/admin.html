@@ -22,9 +22,11 @@
   <div class="tabs inset" role="tablist" data-tabs="hash">
     <button class="tab" role="tab" aria-controls="startups">Startups</button>
     <button class="tab" role="tab" aria-controls="investors">Investors {% if stats.unverified_investors %}<span class="badge badge-warning">{{ stats.unverified_investors }}</span>{% endif %}</button>
+    <button class="tab" role="tab" aria-controls="intros">Introductions</button>
     <button class="tab" role="tab" aria-controls="ranking">Ranking</button>
     <button class="tab" role="tab" aria-controls="rules">Bidding rules</button>
     <button class="tab" role="tab" aria-controls="payments">Payments</button>
+    <button class="tab" role="tab" aria-controls="refunds">Refunds {% if stats.open_issues %}<span class="badge badge-warning">{{ stats.open_issues }}</span>{% endif %}</button>
     <button class="tab" role="tab" aria-controls="webhooks">Webhooks</button>
     <button class="tab" role="tab" aria-controls="users">Users</button>
     <button class="tab" role="tab" aria-controls="audit">Audit log</button>
@@ -76,7 +78,7 @@
     <section id="ranking" class="tab-panel" role="tabpanel" hidden>
       <p class="text-muted">Admin-only view. Amounts are never exposed on public pages or APIs.</p>
       <div class="table-wrap"><table class="table">
-        <thead><tr><th>Position</th><th>Startup</th><th class="num">Amount</th><th>Confirmed</th></tr></thead>
+        <thead><tr><th>Position</th><th>Startup</th><th class="num">Total bid</th><th>Last payment</th></tr></thead>
         <tbody>{% for r in ranking %}<tr><td><strong>#{{ r.position }}</strong></td><td>{{ r.startup.name }}</td><td class="num">{{ r.bid.amount_paise|paise }}</td><td>{{ r.bid.paid_at|ist }}</td></tr>
         {% else %}<tr><td colspan="4" class="text-muted">No paid positions.</td></tr>{% endfor %}</tbody>
       </table></div>
@@ -86,9 +88,9 @@
       <form method="post" action="{{ url_for('admin.update_rules') }}" class="mw-lg" data-validate novalidate>
         {{ csrf() }}
         <div class="rules-grid">
-          <div class="field"><label for="r-open" class="required">Opening bid (₹)</label><input id="r-open" type="number" name="opening_bid" min="1" value="{{ rules.opening_bid_paise // 100 }}" required></div>
-          <div class="field"><label for="r-inc" class="required">Increment (₹)</label><input id="r-inc" type="number" name="increment" min="1" value="{{ rules.increment_paise // 100 }}" required></div>
-          <div class="field"><label for="r-max" class="required">Maximum bid (₹)</label><input id="r-max" type="number" name="max_bid" min="1" value="{{ rules.max_bid_paise // 100 }}" required></div>
+          <div class="field"><label for="r-open" class="required">Opening bid (₹)</label><input id="r-open" type="number" name="opening_bid" min="100" step="100" value="{{ rules.opening_bid_paise // 100 }}" required></div>
+          <div class="field"><label for="r-inc" class="required">Increment (₹)</label><input id="r-inc" type="number" name="increment" min="100" step="100" value="{{ rules.increment_paise // 100 }}" required></div>
+          <div class="field"><label for="r-max" class="required">Maximum single payment (₹)</label><input id="r-max" type="number" name="max_bid" min="1" value="{{ rules.max_bid_paise // 100 }}" required></div>
           <div class="field"><label for="r-pos" class="required">Paid positions</label><input id="r-pos" type="number" name="max_positions" min="1" max="50" value="{{ rules.max_positions }}" required></div>
           <div class="field"><label for="r-ttl" class="required">Checkout window (minutes)</label><input id="r-ttl" type="number" name="checkout_ttl_minutes" min="5" max="120" value="{{ rules.checkout_ttl_minutes }}" required></div>
         </div>
@@ -105,10 +107,40 @@
         {% for p in payments %}
           <tr><td>{{ p.created_at|ist }}</td><td class="mono">{{ p.receipt }}</td><td>{{ p.startup.name }}</td>
             <td class="mono">{{ p.provider }} · {{ p.provider_order_id }}</td><td class="num">{{ p.amount_paise|paise }}</td>
-            <td>{{ status(p.status) }}{% if p.failure_reason %}<br><small class="text-muted">{{ p.failure_reason }}</small>{% endif %}</td>
+            <td>{{ status(p.status) }}{% if p.needs_refund %} <a href="#refunds">{{ status('pending', 'refund needed') }}</a>{% endif %}{% if p.failure_reason %}<br><small class="text-muted">{{ p.failure_reason }}</small>{% endif %}</td>
             <td>{% if p.status == 'created' %}<form method="post" action="{{ url_for('admin.reconcile', payment_id=p.id) }}">{{ csrf() }}<button class="btn btn-sm btn-ghost">Reconcile</button></form>{% endif %}</td></tr>
         {% else %}<tr><td colspan="7" class="text-muted">No payments yet.</td></tr>{% endfor %}
         </tbody>
+      </table></div>
+    </section>
+
+    <section id="refunds" class="tab-panel" role="tabpanel" hidden>
+      <p class="text-muted">Refund requests and payment problems. Money is refunded from the <a href="https://dashboard.razorpay.com/app/payments" target="_blank" rel="noopener">Razorpay dashboard</a>; record the refund ID here and the founder is emailed. Promise to founders: reviewed within 2 working days.</p>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>#</th><th>Raised</th><th>Case</th><th>Startup</th><th class="num">Amount</th><th>Razorpay</th><th>Details</th><th>Status / action</th></tr></thead>
+        <tbody>{% for i in issues %}<tr>
+          <td class="mono">{{ i.id }}</td><td>{{ i.created_at|ist }}</td>
+          <td><strong>{{ i.kind_label }}</strong></td>
+          <td>{{ i.startup.name }}<br><small class="text-muted">{% if i.user and i.user.is_active %}{{ i.user.email }}{% else %}—{% endif %}</small></td>
+          <td class="num"><strong>{{ i.amount_paise|paise }}</strong></td>
+          <td class="mono"><small>{{ i.payment.receipt }}<br>order {{ i.payment.provider_order_id }}<br>pay {{ i.provider_payment_id or i.payment.provider_payment_id or '—' }}</small></td>
+          <td class="cell-wrap"><small>
+            {% if i.kind == 'refund_request' %}Paid for #{{ i.payment.bid.target_position }}, got {{ ('#' ~ i.payment.bid.achieved_position) if i.payment.bid.achieved_position else 'no position' }}.<br>Total {{ i.total_before_paise|paise }} → {{ i.total_after_paise|paise }} (already off the ranking).{% endif %}
+            {% if i.note %}<br><span class="text-muted">{{ i.note|truncate(200) }}</span>{% endif %}
+            {% if i.screenshot_path %}<br><a class="card-link" href="{{ url_for('bidding.issue_screenshot', issue_id=i.id) }}">{{ icon('download', 'icon-sm') }} Screenshot</a>{% endif %}
+          </small></td>
+          <td>{% if i.is_open %}{{ status('open', 'open') }}
+            <form method="post" action="{{ url_for('admin.issue_refunded', issue_id=i.id) }}" class="mt-1 issue-form">{{ csrf() }}
+              <input name="refund_reference" placeholder="rfnd_…" maxlength="64" required aria-label="Razorpay refund ID">
+              <button class="btn btn-sm btn-primary" type="submit">Mark refunded</button></form>
+            {% if i.kind != 'refund_request' %}
+            <form method="post" action="{{ url_for('admin.issue_check', issue_id=i.id) }}" class="mt-1">{{ csrf() }}<button class="btn btn-sm btn-ghost" type="submit">Check with Razorpay</button></form>
+            <form method="post" action="{{ url_for('admin.issue_close', issue_id=i.id) }}" class="mt-1 issue-form">{{ csrf() }}
+              <input name="resolution_note" placeholder="Note for the founder" maxlength="500" required aria-label="Note for the founder">
+              <button class="btn btn-sm btn-ghost" type="submit">Close</button></form>
+            {% endif %}
+          {% else %}{{ status(i.status) }}<br><small class="text-muted">{{ i.resolved_at|ist if i.resolved_at else '' }}{% if i.resolved_by %} · {{ i.resolved_by.email }}{% endif %}{% if i.refund_reference %}<br>Ref <span class="mono">{{ i.refund_reference }}</span>{% endif %}{% if i.resolution_note %}<br>{{ i.resolution_note|truncate(140) }}{% endif %}</small>{% endif %}</td>
+        </tr>{% else %}<tr><td colspan="8" class="text-muted">No refund requests or payment problems.</td></tr>{% endfor %}</tbody>
       </table></div>
     </section>
 
@@ -134,6 +166,20 @@
                 <button class="btn btn-sm {{ 'btn-ghost' if u.active else 'btn-soft' }}" data-confirm="{{ 'Deactivate' if u.active else 'Reactivate' }} {{ u.email }}?" {% if u.active %}data-danger{% endif %}>{{ 'Deactivate' if u.active else 'Reactivate' }}</button></form>{% endif %}</td></tr>
         {% endfor %}
         </tbody>
+      </table></div>
+    </section>
+
+    <section id="intros" class="tab-panel" role="tabpanel" hidden>
+      <p class="text-muted">Every investor–startup introduction. Contact details are shared only when the startup accepts; both sides are then emailed by the platform, so this table is the record of who was introduced to whom.</p>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>#</th><th>Requested</th><th>Investor</th><th>Startup</th><th>Status</th><th>Answered</th><th>Message</th></tr></thead>
+        <tbody>{% for i in intros %}<tr>
+          <td class="mono">{{ i.id }}</td><td>{{ i.created_at|ist }}</td>
+          <td><strong>{{ i.investor.firm_name }}</strong><br><small class="text-muted">{% if i.investor.user.is_active %}{{ i.investor.user.name }} · {{ i.investor.user.email }}{% else %}Account closed or deleted{% endif %}</small></td>
+          <td><a href="{{ url_for('startups.profile', slug=i.startup.slug) }}" target="_blank">{{ i.startup.name }}</a><br><small class="text-muted">{{ i.startup.contact_email or '—' }}</small></td>
+          <td>{{ status(i.status) }}</td><td>{{ i.responded_at|ist if i.responded_at else '—' }}</td>
+          <td class="cell-wrap"><small class="text-muted">{{ i.message|truncate(140) }}</small></td></tr>
+        {% else %}<tr><td colspan="7" class="text-muted">No introductions yet.</td></tr>{% endfor %}</tbody>
       </table></div>
     </section>
 

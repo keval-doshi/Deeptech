@@ -187,6 +187,142 @@ def test_investor_introduction_journey(app, world):
     assert updated.status_code == 200 and updated.get_json()["profile"]["categories"] == ["SpaceTech"]
 
 
+def test_contact_details_only_shared_through_an_accepted_introduction(app, world, monkeypatch):
+    from routes import investors as investors_routes
+    mails = []
+    monkeypatch.setattr(investors_routes, "send_email", lambda to, subject, body: mails.append((to, subject, body)) or True)
+    email = world.a.contact_email.encode()
+
+    # Visitors and investors without an accepted introduction never see the startup's email.
+    assert email not in app.test_client().get(f"/startups/{world.a.slug}").data
+    investor = login(app, world.investor)
+    assert email not in investor.get(f"/startups/{world.a.slug}").data
+    api = investor.get(f"/api/startups/{world.a.slug}")
+    assert api.status_code == 200 and email not in api.data
+    assert b"Shared after an accepted introduction" in investor.get(f"/startups/{world.a.slug}").data
+
+    intro_id = investor.post("/api/introduction-requests", json={
+        "startup_id": world.a.id, "message": "Keen to learn about your launch roadmap and funding plans."}).get_json()["introduction"]["id"]
+    # 1) The founders get an email about the request, without the investor's email address.
+    assert [to for to, _, _ in mails] == [world.owner_a.email]
+    assert "Test Ventures" in mails[0][1] and world.investor.email not in mails[0][2]
+    mails.clear()
+    owner = login(app, world.owner_a)
+    assert owner.put(f"/api/introduction-requests/{intro_id}", json={"status": "accepted"}).status_code == 200
+
+    # Accepting emails both sides, each with the other's contact and the platform's reference.
+    assert sorted(to for to, _, _ in mails) == sorted([world.investor.email, world.owner_a.email])
+    by_to = {to: body for to, _, body in mails}
+    assert world.a.contact_email in by_to[world.investor.email]
+    assert world.investor.email in by_to[world.owner_a.email]
+    assert all(f"Introduction #{intro_id}" in body for body in by_to.values())
+
+    page = investor.get(f"/startups/{world.a.slug}").data
+    assert email in page and b"Email the team" in page
+
+    # The company keeps a record: audit trail and the admin Introductions tab.
+    from models import AuditLog
+    actions = set(db.session.scalars(db.select(AuditLog.action).where(AuditLog.entity_type == "introduction_request", AuditLog.entity_id == str(intro_id))))
+    assert {"intro.accepted", "intro.emailed"} <= actions
+    admin_page = login(app, world.admin).get("/admin").data
+    assert b'id="intros"' in admin_page and b"Test Ventures" in admin_page
+
+
+def test_declined_request_can_be_sent_again_after_90_days(app, world, monkeypatch):
+    from datetime import timedelta
+    from models import utcnow
+    from routes import investors as investors_routes
+    monkeypatch.setattr(investors_routes, "send_email", lambda *a: True)
+    investor = login(app, world.investor)
+    body = {"startup_id": world.a.id, "message": "We back early space companies, keen to talk."}
+    intro_id = investor.post("/api/introduction-requests", json=body).get_json()["introduction"]["id"]
+    login(app, world.owner_a).put(f"/api/introduction-requests/{intro_id}", json={"status": "declined"})
+
+    too_soon = investor.post("/api/introduction-requests", json=body)
+    assert too_soon.status_code == 409 and "ask again from" in too_soon.get_json()["error"]
+    assert b"Introduction declined" in investor.get(f"/startups/{world.a.slug}").data
+
+    intro = db.session.get(IntroductionRequest, intro_id)
+    intro.responded_at = utcnow() - timedelta(days=91)
+    db.session.commit()
+    assert b"Request Introduction" in investor.get(f"/startups/{world.a.slug}").data
+    again = investor.post("/api/introduction-requests", json={**body, "message": "Following up after our last chat, we'd love to meet."})
+    assert again.status_code == 201 and again.get_json()["introduction"]["id"] == intro_id
+    db.session.refresh(intro)
+    assert intro.status == "pending" and intro.responded_at is None and "Following up" in intro.message
+
+
+def test_deactivated_investor_leaves_directory_and_cannot_be_accepted(app, world, monkeypatch):
+    from routes import investors as investors_routes
+    monkeypatch.setattr(investors_routes, "send_email", lambda *a: True)
+    intro_id = login(app, world.investor).post("/api/introduction-requests", json={
+        "startup_id": world.a.id, "message": "We back early space companies, keen to talk."}).get_json()["introduction"]["id"]
+    public = app.test_client()
+    assert "Test Ventures" in [i["firm_name"] for i in public.get("/api/investors").get_json()["items"]]
+
+    world.investor.active = False
+    db.session.commit()
+    assert "Test Ventures" not in [i["firm_name"] for i in public.get("/api/investors").get_json()["items"]]
+    owner = login(app, world.owner_a)
+    assert b"Test Ventures" not in owner.get("/dashboard").data  # their pending request is hidden
+    assert owner.put(f"/api/introduction-requests/{intro_id}", json={"status": "accepted"}).status_code == 410
+
+
+def test_account_deletion_keeps_accepted_introductions_as_a_record(app, world, monkeypatch):
+    from models import InvestorProfile
+    from routes import investors as investors_routes
+    monkeypatch.setattr(investors_routes, "send_email", lambda *a: True)
+    investor = login(app, world.investor)
+    body = {"message": "We back early space companies, keen to talk."}
+    accepted = investor.post("/api/introduction-requests", json={**body, "startup_id": world.a.id}).get_json()["introduction"]["id"]
+    pending = investor.post("/api/introduction-requests", json={**body, "startup_id": world.b.id}).get_json()["introduction"]["id"]
+    login(app, world.owner_a).put(f"/api/introduction-requests/{accepted}", json={"status": "accepted"})
+    profile_id = world.investor.investor_profile.id
+
+    response = investor.post("/dashboard/settings/delete", data={"delete_password": PASSWORD, "delete_confirm": "DELETE"})
+    assert response.status_code in (302, 303)
+    db.session.expire_all()
+    assert db.session.get(IntroductionRequest, accepted) is not None      # the record stays
+    assert db.session.get(IntroductionRequest, pending) is None           # open requests go
+    profile = db.session.get(InvestorProfile, profile_id)
+    assert profile.firm_name == "Test Ventures" and profile.thesis == "" and profile.website is None
+    assert profile.user.email.endswith("@deleted.invalid") and not profile.user.is_active
+    admin_page = login(app, world.admin).get("/admin").data
+    assert b"Account closed or deleted" in admin_page
+
+    # A founder who deletes their account keeps the startup unlisted, not deleted.
+    owner = login(app, world.owner_a)
+    assert owner.post("/dashboard/settings/delete", data={"delete_password": PASSWORD, "delete_confirm": "DELETE"}).status_code in (302, 303)
+    db.session.expire_all()
+    startup = db.session.get(Startup, world.a.id)
+    assert startup is not None and startup.status == "draft"
+    assert db.session.get(IntroductionRequest, accepted) is not None
+
+
+def test_send_email_retries_once_when_gmail_is_busy(app, monkeypatch):
+    import smtplib
+    from services import notification_service
+    calls = []
+
+    class Busy:
+        def __init__(self, *a, **k):
+            calls.append(1)
+            if len(calls) == 1:
+                raise smtplib.SMTPConnectError(421, b"4.4.5 Server busy, try again later.")
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self): pass
+        def login(self, *a): pass
+        def send_message(self, m): pass
+
+    monkeypatch.setattr(notification_service.smtplib, "SMTP", Busy)
+    monkeypatch.setattr(notification_service.time, "sleep", lambda s: None)
+    app.config["MAIL_SERVER"] = "smtp.example.com"
+    with app.test_request_context():
+        assert notification_service.send_email("a@example.com", "Hi", "Body") is True
+    assert len(calls) == 2
+
+
 def test_unverified_investor_cannot_request_intro(app, world):
     lurker = make_user("lurker@fund.in", role="investor", verified=False)
     from models import InvestorProfile
@@ -246,15 +382,15 @@ def test_profile_editor_crud_and_ownership(app, world):
 
 def test_admin_rules_settings_and_users(app, world):
     admin = login(app, world.admin)
-    form = {"opening_bid": "200", "increment": "250", "max_bid": "500000", "max_positions": "8",
+    form = {"opening_bid": "200", "increment": "300", "max_bid": "500000", "max_positions": "8",
             "checkout_ttl_minutes": "10", "bidding_enabled": "on"}
     assert admin.post("/admin/rules", data=form).status_code == 302
     rules = db.session.get(BiddingRules, 1)
-    assert (rules.increment_paise, rules.max_positions) == (25_000, 8)
+    assert (rules.increment_paise, rules.max_positions) == (30_000, 8)
     rows = {r["position"]: r for r in login(app, world.owner_a).get("/api/dashboard/bids").get_json()["board"]["positions"]}
-    assert rows[1]["minimum_next_bid"] == 1800  # ₹1,500 + ₹250, rounded up to the next ₹100
+    assert rows[1]["minimum_next_bid"] == 1800  # ₹1,500 + ₹300
     assert admin.post("/admin/rules", data={**form, "increment": "0"}).status_code == 302
-    assert db.session.get(BiddingRules, 1).increment_paise == 25_000  # invalid change rejected
+    assert db.session.get(BiddingRules, 1).increment_paise == 30_000  # invalid change rejected
 
     # Pause bidding
     admin.post("/admin/rules", data={k: v for k, v in form.items() if k != "bidding_enabled"})

@@ -1,0 +1,2 @@
+{# Suggestions for a City field: <input list="city-options" data-state-field="#state">. Picking one fills an empty State field. #}
+<datalist id="city-options">{% for name, state in city_suggestions() %}<option value="{{ name }}" label="{{ state }}"></option>{% endfor %}</datalist>

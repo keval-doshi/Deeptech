@@ -3,7 +3,8 @@ from extensions import db
 from models import Startup
 from tests.conftest import login
 
-PRIVATE_KEYS = {"amount", "amount_paise", "bid", "bids", "qualifying_bid", "minimum_next_bid", "current_bid"}
+PRIVATE_KEYS = {"amount", "amount_paise", "charge_paise", "payment_amount", "bid", "bids", "qualifying_bid",
+                "minimum_next_bid", "minimum_payment", "current_bid"}
 
 
 def _walk_keys(value):

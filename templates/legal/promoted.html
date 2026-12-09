@@ -5,10 +5,10 @@
 
 <h2>How promotion works</h2>
 <ul>
-  <li>There are {{ rules.max_positions }} paid positions. Each startup can hold one active bid.</li>
-  <li>The highest confirmed bid ranks first. If two bids are equal, the one confirmed first ranks higher.</li>
+  <li>There are {{ rules.max_positions }} paid positions. Each startup has one bid: the total of its confirmed payments.</li>
+  <li>The highest bid ranks first. If two bids are equal, the startup that reached that total first ranks higher.</li>
   <li>A position has no fixed end date. You keep it until another startup's confirmed bid displaces it.</li>
-  <li>Bids open at ₹{{ '{:,}'.format(rules.opening_bid_paise // 100) }} and rise in steps of ₹{{ '{:,}'.format(rules.increment_paise // 100) }}. Every bid is a whole multiple of ₹100 (₹100, ₹200, ₹300 and so on). These amounts can change, and the checkout shows what applies to your bid.</li>
+  <li>Bids open at ₹{{ '{:,}'.format(rules.opening_bid_paise // 100) }} and rise in steps of ₹{{ '{:,}'.format(rules.increment_paise // 100) }}. Every payment is a whole multiple of ₹100 (₹100, ₹200, ₹300 and so on). These amounts can change, and the checkout shows what applies to your bid.</li>
 </ul>
 
 <h2>Bids and payment</h2>
@@ -16,7 +16,7 @@
   <li>Only owners of a startup can bid for it.</li>
   <li>Your checkout is held for {{ rules.checkout_ttl_minutes }} minutes. After that, place the bid again.</li>
   <li>A bid counts only when our payment provider confirms the payment. Two startups can pay at the same moment, so the position you reach is decided by the confirmed amounts and can differ from the one you aimed for.</li>
-  <li>Each new bid is paid in full and replaces your previous one.</li>
+  <li>Bids add up. To raise your bid you pay only the difference between the new total and what you have already paid.</li>
   <li>Taxes are applied as the law requires.</li>
 </ul>
 

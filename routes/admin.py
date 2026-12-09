@@ -4,11 +4,11 @@ from flask_login import current_user, login_required
 from sqlalchemy import func, select
 
 from extensions import db, limiter
-from models import (AuditLog, Bid, InvestorProfile, IntroductionRequest, Payment, PlatformSetting, RankingPosition, Startup,
-                    User, WebhookEvent, utcnow)
+from models import (AuditLog, Bid, InvestorProfile, IntroductionRequest, Payment, PaymentIssue, PlatformSetting,
+                    RankingPosition, Startup, User, WebhookEvent, utcnow)
 from models.startup import STATUS_DRAFT, STATUS_PUBLISHED
-from models.user import ROLE_ADMIN, ROLES
-from services import payment_service, ranking_service
+from models.user import ROLE_ADMIN, ROLE_INVESTOR, ROLES
+from services import payment_service, ranking_service, refund_service
 from services.audit_service import audit
 from services.notification_service import notify, notify_startup
 from utils.security import roles_required
@@ -41,6 +41,11 @@ def console():
     webhooks = db.session.scalars(select(WebhookEvent).order_by(WebhookEvent.received_at.desc()).limit(30)).all()
     users = db.session.scalars(select(User).order_by(User.created_at.desc()).limit(50)).all()
     logs = db.session.scalars(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(60)).all()
+    intros = db.session.scalars(select(IntroductionRequest)
+                                .order_by(IntroductionRequest.created_at.desc()).limit(300)).all()
+    issues = db.session.scalars(select(PaymentIssue).order_by((PaymentIssue.status == "open").desc(),
+                                                               PaymentIssue.created_at.desc()).limit(200)).all()
+    stats["open_issues"] = sum(1 for i in issues if i.is_open)
     settings = {key: PlatformSetting.get_bool(key) for key in PlatformSetting.DEFAULTS}
     investors = db.session.scalars(select(InvestorProfile).join(User, User.id == InvestorProfile.user_id)
                                    .where(User.active.is_(True))
@@ -48,7 +53,8 @@ def console():
     stats["unverified_investors"] = sum(1 for i in investors if not i.is_verified)
     return render_template("admin.html", stats=stats, startups=startups, ranking=ranking,
                            payments=payments, webhooks=webhooks, users=users, logs=logs,
-                           rules=ranking_service.get_rules(), settings=settings, roles=ROLES, investors=investors)
+                           rules=ranking_service.get_rules(), settings=settings, roles=ROLES, investors=investors,
+                           intros=intros, issues=issues)
 
 
 @bp.post("/startups/<int:startup_id>/action")
@@ -110,7 +116,7 @@ def update_rules():
     v = Validator(request.form)
     v.integer("opening_bid", "Opening bid", required=True, min_value=1, max_value=10_00_000)
     v.integer("increment", "Increment", required=True, min_value=1, max_value=10_00_000)
-    v.integer("max_bid", "Maximum bid", required=True, min_value=1, max_value=1_00_00_000)
+    v.integer("max_bid", "Maximum single payment", required=True, min_value=1, max_value=1_00_00_000)
     v.integer("max_positions", "Paid positions", required=True, min_value=1, max_value=50)
     v.integer("checkout_ttl_minutes", "Checkout window", required=True, min_value=5, max_value=120)
     v.boolean("bidding_enabled")
@@ -120,6 +126,20 @@ def update_rules():
         flash("Rules not saved: " + "; ".join(exc.errors.values()), "error")
         return redirect(url_for("admin.console") + "#rules")
     rules = ranking_service.get_rules(lock=True)
+    # Bids are placed in ₹100 steps, so the opening bid and the increment must
+    # be multiples of ₹100 (₹150 would silently become ₹200 on the board).
+    problems = [f"{label} must be a multiple of ₹100." for field, label in
+                (("opening_bid", "Opening bid"), ("increment", "Increment")) if data[field] % 100]
+    if data["max_bid"] < data["opening_bid"]:
+        problems.append("Maximum single payment can't be lower than the opening bid.")
+    # Shrinking the board must never push out startups that already paid.
+    occupied = db.session.scalar(select(func.count()).select_from(RankingPosition)) or 0
+    if data["max_positions"] < occupied:
+        problems.append(f"Paid positions can't be fewer than the {occupied} currently held by paying startups.")
+    if problems:
+        db.session.rollback()
+        flash("Rules not saved: " + "; ".join(problems), "error")
+        return redirect(url_for("admin.console") + "#rules")
     before = rules.to_dict()
     rules.opening_bid_paise = data["opening_bid"] * 100
     rules.increment_paise = data["increment"] * 100
@@ -162,7 +182,16 @@ def update_user(user_id):
     if action == "toggle_active":
         user.active = not user.active
     elif action == "set_role" and request.form.get("role") in ROLES:
-        user.role = request.form["role"]
+        role = request.form["role"]
+        if role != user.role and user.memberships:
+            # A startup member's pages and permissions depend on their role;
+            # switching it left them half founder, half investor.
+            flash(f"{user.email} is on a startup team. Remove them from the team before changing their role.", "error")
+            return redirect(url_for("admin.console") + "#users")
+        user.role = role
+        if role == ROLE_INVESTOR and user.investor_profile is None:
+            # Investor pages need a profile; start one the investor can complete.
+            db.session.add(InvestorProfile(user_id=user.id, firm_name=user.name[:120]))
     else:
         abort(400)
     audit(f"admin.user.{action}", "user", user.id, actor=current_user, active=user.active, role=user.role)
@@ -192,3 +221,45 @@ def reconcile(payment_id):
     db.session.commit()
     flash(f"Payment {payment.receipt}: {status}.", "info")
     return redirect(url_for("admin.console") + "#payments")
+
+
+# ---- Refunds & payment problems (a person decides; money moves in Razorpay) ----
+
+def _issue_action(issue_id, action):
+    issue = db.session.get(PaymentIssue, issue_id) or abort(404)
+    try:
+        message = action(issue)
+    except refund_service.RefundError as exc:
+        db.session.rollback()
+        flash(exc.message, "error")
+    else:
+        flash(message, "success")
+    return redirect(url_for("admin.console") + "#refunds")
+
+
+@bp.post("/payment-issues/<int:issue_id>/refunded")
+@login_required
+@admin_only
+def issue_refunded(issue_id):
+    def act(issue):
+        refund_service.mark_refunded(current_user, issue, request.form.get("refund_reference"),
+                                     request.form.get("resolution_note", ""))
+        return f"Marked refunded. {issue.startup.name} has been told."
+    return _issue_action(issue_id, act)
+
+
+@bp.post("/payment-issues/<int:issue_id>/check")
+@login_required
+@admin_only
+def issue_check(issue_id):
+    return _issue_action(issue_id, lambda issue: refund_service.check_with_provider(current_user, issue))
+
+
+@bp.post("/payment-issues/<int:issue_id>/close")
+@login_required
+@admin_only
+def issue_close(issue_id):
+    def act(issue):
+        refund_service.close_issue(current_user, issue, request.form.get("resolution_note"))
+        return "Case closed. The founder has been told."
+    return _issue_action(issue_id, act)

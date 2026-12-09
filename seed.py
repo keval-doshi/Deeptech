@@ -472,41 +472,45 @@ def seed_database():
 
 def _seed_bids(startups, owner, now):
     """Paid sample bids so the ranking and dashboard have something to show."""
-    def paid_bid(startup, amount, position, days_ago, status=BID_ACTIVE, user=None):
+    def paid_bid(startup, amount, position, days_ago, status=BID_ACTIVE, user=None, paid=None):
+        """`amount` is the startup's total bid after this payment; `paid` what it cost (default: all of it)."""
         paid_at = now - timedelta(days=days_ago, hours=3)
         bid = Bid(startup_id=startup.id, user_id=user.id if user else None, target_position=position,
-                  amount_paise=amount * 100, status=status, idempotency_key=f"seed-{startup.id}-{amount}-{days_ago}xx",
+                  amount_paise=amount * 100, charge_paise=(paid or amount) * 100, status=status,
+                  idempotency_key=f"seed-{startup.id}-{amount}-{days_ago}xx",
                   paid_at=paid_at, achieved_position=position,
                   created_at=paid_at - timedelta(minutes=4))
         db.session.add(bid)
         db.session.flush()
         db.session.add(Payment(bid_id=bid.id, user_id=bid.user_id, startup_id=startup.id, provider="mock",
                                provider_order_id=f"order_seed_{bid.id}", provider_payment_id=f"pay_seed_{bid.id}",
-                               receipt=f"DTI{bid.id:06d}SEED", amount_paise=bid.amount_paise, status=PAY_PAID,
+                               receipt=f"DTI{bid.id:06d}SEED", amount_paise=bid.charge_paise, status=PAY_PAID,
                                method="upi", paid_at=paid_at, created_at=bid.created_at))
         db.session.add(RankingEvent(startup_id=startup.id, bid_id=bid.id, event_type="payment_confirmed",
                                     new_position=position, detail="Sample data", created_at=paid_at))
         return bid
 
-    # The demo owner's own history (Akashdeep Aerospace).
+    # The demo owner's own history (Akashdeep Aerospace). Bids add up, so each
+    # raise costs only the difference: ₹200, then +₹100 each time, to ₹500.
     mine = startups[0]
     paid_bid(mine, 200, 5, 14, BID_SUPERSEDED, owner)
-    paid_bid(mine, 300, 4, 11, BID_SUPERSEDED, owner)
-    paid_bid(mine, 450, 3, 9, BID_SUPERSEDED, owner)
-    failed = Bid(startup_id=mine.id, user_id=owner.id, target_position=2, amount_paise=90_000, status=BID_FAILED,
-                 idempotency_key="seed-failed-attempt-0001", created_at=now - timedelta(days=8))
-    cancelled = Bid(startup_id=mine.id, user_id=owner.id, target_position=2, amount_paise=90_000,
+    paid_bid(mine, 300, 4, 11, BID_SUPERSEDED, owner, paid=100)
+    paid_bid(mine, 400, 3, 9, BID_SUPERSEDED, owner, paid=100)
+    # Two attempts at #2 (₹900 in total, so ₹500 on top of the ₹400 paid) that never completed.
+    failed = Bid(startup_id=mine.id, user_id=owner.id, target_position=2, amount_paise=90_000, charge_paise=50_000,
+                 status=BID_FAILED, idempotency_key="seed-failed-attempt-0001", created_at=now - timedelta(days=8))
+    cancelled = Bid(startup_id=mine.id, user_id=owner.id, target_position=2, amount_paise=90_000, charge_paise=50_000,
                     status=BID_CANCELLED, idempotency_key="seed-cancelled-attempt-01", created_at=now - timedelta(days=8))
     db.session.add_all([failed, cancelled])
     db.session.flush()
     db.session.add(Payment(bid_id=failed.id, user_id=owner.id, startup_id=mine.id, provider="mock",
                            provider_order_id=f"order_seed_{failed.id}", receipt=f"DTI{failed.id:06d}SEED",
-                           amount_paise=90_000, status=PAY_FAILED, failure_reason="Payment declined (sample)",
+                           amount_paise=50_000, status=PAY_FAILED, failure_reason="Payment declined (sample)",
                            created_at=failed.created_at))
     db.session.add(Payment(bid_id=cancelled.id, user_id=owner.id, startup_id=mine.id, provider="mock",
                            provider_order_id=f"order_seed_{cancelled.id}", receipt=f"DTI{cancelled.id:06d}SEED",
-                           amount_paise=90_000, status=PAY_CANCELLED, created_at=cancelled.created_at))
-    paid_bid(mine, 500, 3, 7, BID_ACTIVE, owner)
+                           amount_paise=50_000, status=PAY_CANCELLED, created_at=cancelled.created_at))
+    paid_bid(mine, 500, 3, 7, BID_ACTIVE, owner, paid=100)
 
     # Other (sample) startups holding positions.
     for startup, amount, position, days in ((startups[3], 1500, 1, 6), (startups[5], 800, 2, 5),

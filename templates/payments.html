@@ -21,10 +21,10 @@
       <tr>
         <td>{{ p.created_at|ist }}</td>
         <td class="mono">{{ p.receipt }}</td>
-        <td>Bid for #{{ p.bid.target_position }}</td>
+        <td>Bid for #{{ p.bid.target_position }}{% if p.bid.is_top_up and p.status == 'paid' %}<br><small class="text-muted">Total bid {{ p.bid.amount_paise|paise }}</small>{% endif %}</td>
         <td class="num"><strong>{{ p.amount_paise|paise }}</strong></td>
         <td>{{ (p.method or '—')|upper }}</td>
-        <td>{{ status(p.status) }}{% if p.failure_reason %}<br><small class="text-muted">{{ p.failure_reason }}</small>{% endif %}</td>
+        <td>{{ status(p.status) }}{% if p.needs_refund %} {{ status('pending', 'refund pending') }}{% endif %}{% if p.failure_reason %}<br><small class="text-muted">{{ p.failure_reason }}</small>{% endif %}</td>
         <td><a class="card-link" href="{{ url_for('bidding.result', bid_id=p.bid_id) }}">Details</a></td>
       </tr>
       {% endfor %}

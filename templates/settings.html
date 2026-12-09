@@ -44,9 +44,9 @@
       {% if errors.delete_form %}<div class="flash flash-error mb-2" role="alert">{{ icon('alert') }}<span>{{ errors.delete_form }}</span></div>{% endif %}
       <ul class="text-muted text-sm list-compact mt-0">
         <li>Your name, email, password and notifications are erased and you're signed out.</li>
-        {% if startup %}<li>If you're the only member of {{ startup.name }}, its listing is removed. If it has payment records, it's unlisted instead and the records are kept for tax purposes.</li>
+        {% if startup %}<li>If you're the only member of {{ startup.name }}, its listing is removed. If it has payment records or accepted introductions, it's unlisted instead and those records are kept.</li>
         <li>If you have teammates, {{ startup.name }} stays with them.</li>{% endif %}
-        {% if current_user.is_investor %}<li>Your fund profile and introduction requests are removed.</li>{% endif %}
+        {% if current_user.is_investor %}<li>Your fund profile and open introduction requests are removed. Accepted introductions are kept under your firm's name, without your name or email, as the record that the introduction was made.</li>{% endif %}
       </ul>
       <div class="field {% if errors.delete_password %}has-error{% endif %}"><label for="delete_password" class="required">Your password</label><input id="delete_password" name="delete_password" type="password" required autocomplete="current-password">{{ field_error(errors, 'delete_password') }}</div>
       <div class="field {% if errors.delete_confirm %}has-error{% endif %}"><label for="delete_confirm" class="required">Type DELETE to confirm</label><input id="delete_confirm" name="delete_confirm" required autocomplete="off" placeholder="DELETE">{{ field_error(errors, 'delete_confirm') }}</div>

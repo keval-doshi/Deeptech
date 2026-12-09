@@ -30,7 +30,7 @@
                       ('team', 'team.team_page', 'users', 'Team'),
                       ('settings', 'dashboard.settings', 'settings', 'Settings')] %}
     {% elif current_user.is_startup_owner %}
-      {% set links = [('settings', 'dashboard.settings', 'settings', 'Settings')] %}
+      {% set links = [('invitations', 'team.invitations', 'mail', 'Invitations'), ('settings', 'dashboard.settings', 'settings', 'Settings')] %}
     {% elif current_user.is_investor %}
       {% set links = [('workspace', 'investors.workspace', 'briefcase', 'Investor Workspace'), ('settings', 'dashboard.settings', 'settings', 'Settings')] %}
     {% else %}
@@ -56,7 +56,7 @@
     {{ flashes() }}
     {% if current_user.is_authenticated and not current_user.is_verified %}
     <div class="alert-bar warning mt-2">
-      {{ icon('mail') }} <span>Please verify <strong>{{ current_user.email }}</strong> to place bids and request introductions.</span>
+      {{ icon('mail') }} <span>Please verify <strong>{{ current_user.email }}</strong> {{ 'to publish your listing and place bids.' if current_user.is_startup_owner else 'to request introductions.' }}</span>
       <form method="post" action="{{ url_for('auth.resend_verification') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.path }}">
         <button class="btn btn-sm btn-ghost" type="submit">Resend email</button>

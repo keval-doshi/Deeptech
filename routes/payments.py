@@ -10,6 +10,7 @@ from services import bidding_service, payment_service
 from services.bidding_service import BidError
 from services.payment_service import MockProvider, PaymentError
 from utils.security import json_error, require_owned_startup, roles_required
+from utils.validation import to_int
 
 bp = Blueprint("payments", __name__)
 
@@ -21,7 +22,8 @@ bp = Blueprint("payments", __name__)
 def api_checkout():
     startup = require_owned_startup(owner=True)
     payload = request.get_json(silent=True) or {}
-    bid = db.session.get(Bid, payload.get("bid_id")) if str(payload.get("bid_id", "")).isdigit() else None
+    bid_id = to_int(payload.get("bid_id"))
+    bid = db.session.get(Bid, bid_id) if bid_id else None
     if bid is None or bid.startup_id != startup.id:
         return json_error("Bid not found.", 404)
     try:

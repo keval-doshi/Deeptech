@@ -11,7 +11,7 @@ from extensions import db, limiter
 from models import (Category, Founder, FundingProfile, GalleryImage, InvestorProfile, Product, RankingEvent, RankingPosition, SavedStartup, Startup, StartupMember, StartupUpdate,
                     StartupView, utcnow)
 from models.funding import FUNDING_STAGES
-from models.startup import STATUS_PUBLISHED, TEAM_SIZES
+from models.startup import STATUS_PENDING, STATUS_PUBLISHED, TEAM_SIZES
 from models.user import ROLE_ADMIN, ROLE_STARTUP_OWNER
 from services import ranking_service
 from services.audit_service import audit
@@ -19,7 +19,7 @@ from services.notification_service import notify_admins
 from utils.security import get_managed_startup_or_404, json_error, roles_required
 from utils.uploads import (UploadError, delete_image, delete_proof_document, proof_document_abspath,
                            save_image, save_proof_document)
-from utils.validation import ValidationError, Validator, like_escape, slugify, year_bounds
+from utils.validation import ValidationError, Validator, like_escape, slugify, to_int, year_bounds
 
 bp = Blueprint("startups", __name__)
 
@@ -114,11 +114,9 @@ def search_startups(args, force_category=None, force_raising=False):
         orders = [Startup.name.asc()]
     query = query.order_by(*orders, Startup.id.desc())
 
-    try:
-        page = max(int(args.get("page", 1)), 1)
-        per_page = min(max(int(args.get("per_page", 6)), 1), MAX_PER_PAGE)
-    except (TypeError, ValueError):
-        page, per_page = 1, 6
+    # A huge page number used to overflow PostgreSQL's OFFSET (500).
+    page = max(to_int(args.get("page", "1"), default=1, max_value=100_000), 1)
+    per_page = min(max(to_int(args.get("per_page", "6"), default=6), 1), MAX_PER_PAGE)
     total = db.session.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
     items = db.session.scalars(query.limit(per_page).offset((page - 1) * per_page)).all()
 
@@ -302,7 +300,8 @@ def profile(slug):
         intro = db.session.scalars(select(IntroductionRequest).where(
             IntroductionRequest.investor_id == current_user.investor_profile.id,
             IntroductionRequest.startup_id == startup.id)).first()
-        intro_status = intro.status if intro else None
+        # A decline older than the waiting period lets the investor ask again.
+        intro_status = intro.status if intro and not intro.can_ask_again else None
     return render_template("startup_profile.html", startup=startup, rank=ranking.get(startup.id),
                            similar=similar, saved=saved, intro_status=intro_status,
                            can_manage=current_user.is_authenticated and current_user.can_manage(startup))
@@ -360,7 +359,7 @@ def api_create():
         return json_error("Your account already manages a startup. Edit it from your dashboard.", 409)
     v = _startup_validator(request.form)
     v.boolean("is_raising")
-    if request.form.get("is_raising") in ("true", "on", "1"):
+    if v.clean["is_raising"]:
         v.choice("stage", "Funding stage", FUNDING_STAGES)
         v.integer("raising_target_inr", "Raise target", min_value=0, max_value=10**12)
     v.integer("total_raised_inr", "Total raised", min_value=0, max_value=10**12)
@@ -380,7 +379,10 @@ def api_create():
         city=data["city"], state=data.get("state") or "", founded_year=data["founded_year"],
         team_size=data["team_size"], website=data.get("website"), contact_email=data["contact_email"],
         address=data.get("address"), created_by_id=current_user.id,
-        status=STATUS_PUBLISHED, published_at=utcnow(),
+        # An unverified account's listing waits (pending) and goes live when
+        # the email is verified, so throwaway addresses can't publish.
+        status=STATUS_PUBLISHED if current_user.is_verified else STATUS_PENDING,
+        published_at=utcnow() if current_user.is_verified else None,
     )
     db.session.add(startup)
     db.session.flush()
@@ -403,7 +405,8 @@ def api_create():
         raising_target_inr=data.get("raising_target_inr") or 0,
     ))
     audit("startup.created", "startup", startup.id, actor=current_user, status=startup.status)
-    notify_admins("New startup listed", startup.name, "/admin#startups", "review")
+    if startup.status == STATUS_PUBLISHED:
+        notify_admins("New startup listed", startup.name, "/admin#startups", "review")
     db.session.commit()
     return jsonify({"ok": True, "id": startup.id, "slug": startup.slug, "status": startup.status,
                     "redirect": url_for("dashboard.overview")}), 201
@@ -420,17 +423,36 @@ def api_update(startup_id):
         data = v.check()
     except ValidationError as exc:
         return json_error("Please fix the highlighted fields.", 400, errors=exc.errors)
+    proof = request.files.get("proof_document")
+    if proof and proof.filename:
+        membership = next((m for m in current_user.memberships if m.startup_id == startup.id), None)
+        if not membership or membership.role != "owner":
+            return json_error("Only the startup's owners can replace the proof document.", 403,
+                              errors={"proof_document": "Only owners can replace this document."})
     for field, value in data.items():
         if field == "category_id":
             value = int(value)
         setattr(startup, field, value)
+    old_proof, new_proof = startup.proof_document_path, None
     try:
+        if proof and proof.filename:
+            new_proof = save_proof_document(proof, f"startups/{startup.id}")
+            startup.proof_document_path = new_proof
+            startup.proof_document_name = secure_filename(proof.filename)[-120:] or "document"
         _apply_images(startup, request.files)
     except UploadError as exc:
         db.session.rollback()
-        return json_error(str(exc), 400, errors={getattr(exc, "field", "logo"): str(exc)})
+        if new_proof:
+            delete_proof_document(new_proof)
+        field = getattr(exc, "field", None) or ("proof_document" if proof and not new_proof else "logo")
+        return json_error(str(exc), 400, errors={field: str(exc)})
+    if new_proof:
+        audit("startup.proof_document.replaced", "startup", startup.id, actor=current_user)
+        notify_admins("Proof document replaced", startup.name, "/admin#startups", "review")
     audit("startup.updated", "startup", startup.id, actor=current_user, fields=sorted(data))
     db.session.commit()
+    if new_proof and old_proof:
+        delete_proof_document(old_proof)  # only once the new one is safely recorded
     return jsonify({"ok": True, "startup": startup.to_profile()})
 
 
@@ -456,11 +478,15 @@ def api_update_funding(startup_id):
     startup = get_managed_startup_or_404(startup_id)
     payload = request.get_json(silent=True) or {}
     v = Validator(payload).boolean("is_raising")
-    v.choice("stage", "Funding stage", FUNDING_STAGES, required=bool(payload.get("is_raising")))
+    # Use the parsed flag: bool("false") is True, which demanded a stage.
+    v.choice("stage", "Funding stage", FUNDING_STAGES, required=v.clean["is_raising"])
     for field, label in (("total_raised_inr", "Total raised"), ("raising_target_inr", "Raise target"),
                          ("min_ticket_inr", "Minimum ticket")):
         v.integer(field, label, min_value=0, max_value=10**12)
     v.text("use_of_funds", "Use of funds", required=False, max_len=600, multiline=True)
+    target, ticket = v.clean.get("raising_target_inr") or 0, v.clean.get("min_ticket_inr") or 0
+    if v.clean["is_raising"] and target and ticket > target:
+        v.errors.setdefault("min_ticket_inr", "Minimum ticket can't be more than the raise target.")
     try:
         data = v.check()
     except ValidationError as exc:

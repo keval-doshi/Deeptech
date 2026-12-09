@@ -5,6 +5,7 @@
     flask --app app create-admin       # interactive
     flask --app app bids maintain      # run from cron every 5 minutes
     flask --app app payments reconcile # run from cron every 10 minutes
+    flask --app app images small       # small copies of photos for cards (safe to re-run)
 """
 import getpass
 from datetime import timedelta
@@ -21,6 +22,33 @@ from models.user import ROLE_ADMIN
 
 bids_cli = AppGroup("bids", help="Bidding maintenance.")
 payments_cli = AppGroup("payments", help="Payment maintenance.")
+images_cli = AppGroup("images", help="Image maintenance.")
+
+
+@images_cli.command("small")
+def images_small():
+    """Create the small copies cards use, for bundled photos and existing uploads.
+
+    New uploads get theirs automatically; this covers images added before that
+    and the category photos in static/images/photos. Existing copies are kept.
+    """
+    import os
+    from utils.uploads import make_small_copy, small_path
+    roots = [os.path.join(current_app.static_folder, "images", "photos"), current_app.config["UPLOAD_FOLDER"]]
+    made = 0
+    for root in roots:
+        for folder, _, files in os.walk(root):
+            for name in files:
+                path = os.path.join(folder, name)
+                if not name.lower().endswith((".jpg", ".jpeg", ".png")) or ".sm." in name:
+                    continue
+                if os.path.exists(small_path(path)):
+                    continue
+                try:
+                    made += make_small_copy(path)
+                except OSError as exc:
+                    click.echo(f"Skipped {path}: {exc}")
+    click.echo(f"Created {made} small copies.")
 
 
 @bids_cli.command("maintain")
@@ -59,6 +87,7 @@ def payments_reconcile(older_than):
 def register_commands(app):
     app.cli.add_command(bids_cli)
     app.cli.add_command(payments_cli)
+    app.cli.add_command(images_cli)
 
     @app.cli.command("seed")
     @click.option("--reset", is_flag=True, help="Drop and recreate all tables first (DESTROYS DATA).")

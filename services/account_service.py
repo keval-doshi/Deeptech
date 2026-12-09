@@ -52,6 +52,7 @@ def export_user_data(user):
                      select(IntroductionRequest).where(IntroductionRequest.startup_id == startup.id))]}
         if membership.role == "owner":
             entry["bids"] = [{"id": b.id, "target_position": b.target_position, "amount_inr": b.amount_rupees,
+                              "payment_inr": b.charge_rupees,
                               "status": b.status, "created_at": _iso(b.created_at), "paid_at": _iso(b.paid_at)}
                              for b in db.session.scalars(select(Bid).where(Bid.startup_id == startup.id))]
             entry["payments"] = [p.to_dict() for p in db.session.scalars(
@@ -74,8 +75,11 @@ def _retire_startup(startup, actor):
             if payment.status == PAY_CREATED:
                 payment.status = PAY_CANCELLED
     has_payments = db.session.scalar(select(func.count(Payment.id)).where(Payment.startup_id == startup.id)) > 0
-    if has_payments:
-        # Payment records must be kept: unlist the company instead of deleting it.
+    has_intros = _has_accepted_intros(IntroductionRequest.startup_id == startup.id)
+    if has_payments or has_intros:
+        # Payment records and accepted introductions (the record that we connected
+        # this company with an investor) must be kept: unlist it instead of deleting it.
+        _drop_open_intros(IntroductionRequest.startup_id == startup.id)
         startup.status = STATUS_DRAFT
         startup.is_verified = False
         startup.investor_pick = False
@@ -93,6 +97,17 @@ def _retire_startup(startup, actor):
     audit("startup.deleted_on_account_deletion", "startup", startup.id, actor=actor, name=startup.name)
     db.session.delete(startup)
     return "deleted"
+
+
+def _has_accepted_intros(condition):
+    return db.session.scalar(select(func.count(IntroductionRequest.id))
+                             .where(condition, IntroductionRequest.status == "accepted")) > 0
+
+
+def _drop_open_intros(condition):
+    """Delete pending and declined requests; accepted ones are records and stay."""
+    db.session.execute(IntroductionRequest.__table__.delete()
+                       .where(condition, IntroductionRequest.status != "accepted"))
 
 
 def delete_account(user):
@@ -124,8 +139,19 @@ def delete_account(user):
 
     if user.investor_profile:
         profile = user.investor_profile
-        db.session.execute(IntroductionRequest.__table__.delete().where(IntroductionRequest.investor_id == profile.id))
-        db.session.delete(profile)
+        _drop_open_intros(IntroductionRequest.investor_id == profile.id)
+        if _has_accepted_intros(IntroductionRequest.investor_id == profile.id):
+            # Keep the firm name on accepted introductions as the record that we
+            # made them; everything else about the investor is erased.
+            delete_image(profile.logo_path)
+            profile.logo_path = None
+            profile.thesis, profile.city, profile.stages, profile.website = "", "", "", None
+            profile.check_min_inr = profile.check_max_inr = 0
+            profile.is_verified = False
+            profile.categories = []
+            outcome["introductions"] = "accepted introductions kept without personal details"
+        else:
+            db.session.delete(profile)
     db.session.execute(SavedStartup.__table__.delete().where(SavedStartup.user_id == user.id))
     db.session.execute(Notification.__table__.delete().where(Notification.user_id == user.id))
     for invite in db.session.scalars(select(StartupInvite).where(StartupInvite.email == user.email,

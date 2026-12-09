@@ -39,8 +39,9 @@ def _rank(startup_id):
 
 def test_ranking_changes_only_after_verified_webhook(app, world):
     client = login(app, world.owner_a)
-    bid_id, checkout = _place_and_checkout(client, 2, 900, "a" * 32)
-    assert checkout["provider"] == "mock" and checkout["amount"] == 90_000
+    # #2 needs ₹900 in total; A has paid ₹500, so the checkout is for the ₹400 difference.
+    bid_id, checkout = _place_and_checkout(client, 2, 400, "a" * 32)
+    assert checkout["provider"] == "mock" and checkout["amount"] == 40_000
     assert _rank(world.a.id) == 3  # unchanged until payment is confirmed
 
     payment = payments_for(bid_id)[0]
@@ -48,10 +49,10 @@ def test_ranking_changes_only_after_verified_webhook(app, world):
     assert response.status_code == 200 and response.get_json()["result"] == "processed"
 
     bid = db.session.get(Bid, bid_id)
-    assert bid.status == BID_ACTIVE and bid.achieved_position == 2
+    assert bid.status == BID_ACTIVE and bid.achieved_position == 2 and bid.amount_paise == 90_000
     assert db.session.get(Payment, payment.id).status == "paid"
     assert _rank(world.a.id) == 2 and _rank(world.d.id) == 3
-    # The previous ₹500 bid is superseded, not double counted.
+    # The previous ₹500 bid is superseded: it lives on inside the ₹900 total, not counted twice.
     assert db.session.scalar(db.select(db.func.count(Bid.id)).where(Bid.startup_id == world.a.id,
                                                                     Bid.status == BID_SUPERSEDED)) == 1
     actions = set(db.session.scalars(db.select(AuditLog.action)))
@@ -125,9 +126,9 @@ def test_amount_mismatch_is_not_ranked(app, world):
 
 
 def test_simultaneous_bids_cannot_corrupt_order(app, world):
-    """Two startups pay ₹900 for #2; the first confirmed wins, the other lands at #3."""
+    """Two startups reach ₹900 for #2 at once (A tops up ₹400, B pays ₹900); the first confirmed wins."""
     a_client, b_client = login(app, world.owner_a), login(app, world.owner_b)
-    a_bid, _ = _place_and_checkout(a_client, 2, 900, "a" * 32)
+    a_bid, _ = _place_and_checkout(a_client, 2, 400, "a" * 32)
     b_bid, _ = _place_and_checkout(b_client, 2, 900, "b" * 32)
     _webhook(app, payments_for(b_bid)[0])
     _webhook(app, payments_for(a_bid)[0])
@@ -156,6 +157,28 @@ def test_late_capture_after_cancel_is_honoured(app, world):
     _webhook(app, payment)  # the provider captured money anyway
     assert db.session.get(Bid, bid_id).status == BID_ACTIVE
     assert _rank(world.a.id) == 2
+
+
+def test_late_capture_of_old_bid_adds_to_the_total(app, world):
+    """BUG-01, under cumulative bids: an old ₹400 order captured after the startup
+    paid ₹1,100 more for #1 must never lower its bid. It is added to the total."""
+    client = login(app, world.owner_a)
+    old_bid, _ = _place_and_checkout(client, 2, 400, "a" * 32)  # ₹500 + ₹400 = ₹900
+    assert client.post(f"/api/bids/{old_bid}/cancel").status_code == 200
+    new_bid, _ = _place_and_checkout(client, 1, 1100, "b" * 32)  # ₹500 + ₹1,100 = ₹1,600
+    assert _webhook(app, payments_for(new_bid)[0]).get_json()["result"] == "processed"
+    assert _rank(world.a.id) == 1 and db.session.get(Bid, new_bid).amount_paise == 160_000
+
+    late = payments_for(old_bid)[0]
+    assert _webhook(app, late).get_json()["result"] == "processed"
+    payment = db.session.get(Payment, late.id)
+    assert payment.status == "paid" and not payment.needs_refund
+    # Everything A paid counts: ₹500 + ₹1,100 + ₹400 = ₹2,000.
+    assert db.session.get(Bid, old_bid).status == BID_ACTIVE and db.session.get(Bid, old_bid).amount_paise == 200_000
+    assert db.session.get(Bid, new_bid).status == BID_SUPERSEDED
+    assert _rank(world.a.id) == 1
+    api_bid = client.get(f"/api/bids/{old_bid}").get_json()["bid"]
+    assert api_bid["needs_refund"] is False and api_bid["amount"] == 2000 and api_bid["payment_amount"] == 400
 
 
 def test_expired_checkout_cannot_be_paid(app, world):

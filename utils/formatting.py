@@ -52,3 +52,5 @@ def register_filters(app):
     app.jinja_env.filters["ist"] = ist
     app.jinja_env.filters["timeago"] = timeago
     app.jinja_env.filters["inr_short"] = lambda v: format_inr_short(v) or "—"
+    from utils.uploads import small_url
+    app.jinja_env.filters["small"] = small_url  # small copy of a /static image, for cards and thumbnails

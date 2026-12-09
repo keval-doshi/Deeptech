@@ -21,23 +21,27 @@
     <div class="review-lines">
       <div><span>Target position</span><strong>#{{ position }}</strong></div>
       <div><span>Your current position</span><strong>{{ '#' ~ current_position if current_position else 'Not ranked' }}</strong></div>
-      <div><span>Minimum required right now</span><strong>{{ minimum|inr }}</strong></div>
+      <div><span>#{{ position }} needs, in total</span><strong>{{ minimum_total|inr }}</strong></div>
+      {% if paid_total %}
+      <div><span>Already paid (counts towards it)</span><strong>{{ paid_total|inr }}</strong></div>
+      <div><span>Your total bid after this payment</span><strong>{{ new_total|inr }}</strong></div>
+      {% endif %}
       <div><span>How long you keep it</span><strong>Until another startup outbids you</strong></div>
-      {% if current_bid %}<div><span>Replaces your current bid</span><strong>{{ current_bid|inr }}</strong></div>{% endif %}
-      <div class="total"><span>Amount payable</span><strong>{{ amount|inr }}</strong></div>
+      <div class="total"><span>{{ 'You pay now' if paid_total else 'Amount payable' }}</span><strong>{{ amount|inr }}</strong></div>
     </div>
+    {% if paid_total %}<p class="text-muted text-sm">Your bid is everything you've paid in total. You only pay the difference: {{ paid_total|inr }} already paid + {{ amount|inr }} now = {{ new_total|inr }}.</p>{% endif %}
 
     {% if payment_provider == 'mock' %}
     <div class="sandbox-note mb-2">{{ icon('alert') }}<span><strong>Sandbox mode.</strong> No real money moves. You'll be taken to a simulated checkout that sends a signed test webhook to this server.</span></div>
     {% endif %}
 
     <ul class="text-muted text-sm list-compact">
-      <li>The amount is checked again against live bids when you pay. If another startup confirms first, you may land one position lower.</li>
+      <li>Your total is checked again against live bids when you pay. If another startup confirms first, you may land one position lower. Your payment still counts towards your total.</li>
       <li>Your checkout is held for {{ rules.checkout_ttl_minutes }} minutes. After that, place the bid again.</li>
       <li>Promoted positions are labelled as paid placements on the public site. Amounts are never shown publicly.</li>
     </ul>
 
-    <label class="check mt-2"><input type="checkbox" data-accept-terms> <span>I understand that bids are <a href="{{ url_for('pages.refunds') }}" target="_blank" rel="noopener">non-refundable</a> once my ranking is confirmed, and I agree to the <a href="{{ url_for('pages.promoted_terms') }}" target="_blank" rel="noopener">promoted listing terms</a>.</span></label>
+    <label class="check mt-2"><input type="checkbox" data-accept-terms> <span>I understand that bids are <a href="{{ url_for('pages.refunds') }}" target="_blank" rel="noopener">non-refundable</a> once confirmed, unless the payment doesn't get me the position I paid for, and I agree to the <a href="{{ url_for('pages.promoted_terms') }}" target="_blank" rel="noopener">promoted listing terms</a>.</span></label>
 
     <div class="row mt-3 row-wrap">
       <button class="btn btn-primary btn-lg" type="button" data-pay disabled>{{ icon('lock') }} Pay {{ amount|inr }} securely</button>

@@ -92,6 +92,7 @@ def robots():
 @limiter.exempt
 def sitemap():
     static_pages = [url_for("startups.index"), url_for("startups.directory"), url_for("funding.index"), url_for("investors.workspace"),
+                    url_for("startup_map.index"),
                     url_for("pages.contact"), url_for("pages.terms"), url_for("pages.privacy"),
                     url_for("pages.refunds"), url_for("pages.promoted_terms"), url_for("pages.pricing"),
                     url_for("pages.delivery")]
