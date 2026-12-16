@@ -162,7 +162,8 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 24px 0; }
 .avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .user-chip { display: flex; align-items: center; gap: 10px; background: none; border: 0; cursor: pointer; padding: 4px 6px; border-radius: 10px; text-align: left; }
 .user-chip:hover { background: var(--bg-soft); }
-.user-chip strong { display: block; font-size: .88rem; color: var(--ink); line-height: 1.2; }
+.user-chip .who { min-width: 0; }
+.user-chip strong { display: block; font-size: .88rem; color: var(--ink); line-height: 1.2; max-width: 180px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .user-chip small { color: var(--muted); font-size: .76rem; }
 .nav-toggle { display: none; }
 .notif-panel { width: 360px; max-height: 440px; overflow: auto; padding: 0; }
@@ -180,6 +181,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 24px 0; }
 .flash-error { background: var(--danger-50); border-color: #f8c9cb; color: #a3262a; }
 .flash-info { background: var(--blue-50); border-color: #e2e2de; color: #1c1c1c; }
 .flash-dev { background: #fff8e1; border-color: #f6e3a6; color: #6d4a00; word-break: break-all; }
+.flash > span { min-width: 0; overflow-wrap: anywhere; } /* a long email must wrap, not push the page wide */
 .flash button { margin-left: auto; background: none; border: 0; cursor: pointer; color: inherit; opacity: .6; }
 
 /* ---- Hero ------------------------------------------------------------ */

@@ -10,7 +10,7 @@
     <div class="card-head"><h2><span class="head-icon">{{ icon('user') }}</span> Profile</h2></div>
     <div class="card-body">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="profile">
-      <div class="field {% if errors.name %}has-error{% endif %}"><label for="name" class="required">Full name</label><input id="name" name="name" value="{{ current_user.name }}" required minlength="2" maxlength="120" autocomplete="name">{{ field_error(errors, 'name') }}</div>
+      <div class="field {% if errors.name %}has-error{% endif %}"><label for="name" class="required">Full name</label><input id="name" name="name" value="{{ current_user.name }}" required minlength="2" maxlength="80" autocomplete="name">{{ field_error(errors, 'name') }}</div>
       <div class="field"><label for="email">Email</label><input id="email" value="{{ current_user.email }}" disabled>
         <span class="hint">{% if current_user.is_verified %}{{ icon('check', 'icon-sm') }} Verified{% else %}Not verified yet{% endif %}</span></div>
       <button class="btn btn-primary" type="submit">Save profile</button>

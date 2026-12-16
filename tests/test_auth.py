@@ -46,6 +46,26 @@ def test_register_rejects_weak_password_and_duplicate_email(client, world):
     assert dup.status_code == 400
 
 
+def test_register_limits_name_and_email_length(client, world):
+    def register(name, email):
+        return client.post("/register", data={"role": "startup_owner", "name": name, "email": email,
+                                              "password": "Sup3r-secret!", "confirm_password": "Sup3r-secret!",
+                                              "terms": "1"})
+    page = client.get("/register").get_data(as_text=True)
+    assert 'maxlength="80"' in page and 'maxlength="254"' in page
+    assert register("N" * 81, "long-name@x.in").status_code == 400 and _user("long-name@x.in") is None
+    long_email = "a" * 64 + "@" + "b" * 185 + ".in"  # 255 characters
+    assert register("Pat", long_email).status_code == 400 and _user(long_email) is None
+    assert register("N" * 80, "max-name@x.in").status_code == 302
+
+
+def test_settings_rejects_name_over_80_characters(app, world):
+    owner = login(app, world.owner_a)
+    assert owner.post("/dashboard/settings", data={"action": "profile", "name": "N" * 81}).status_code == 400
+    db.session.expire_all()
+    assert db.session.get(User, world.owner_a.id).name != "N" * 81
+
+
 def test_login_failure_is_generic(client, world):
     wrong = client.post("/login", data={"email": world.owner_a.email, "password": "nope"})
     missing = client.post("/login", data={"email": "ghost@example.com", "password": "nope"})

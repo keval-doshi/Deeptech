@@ -227,6 +227,32 @@
     if (btn && !form.dataset.async) DTI.setLoading(btn, true);
   }, true);
 
+  /* ---- Show/hide password: an eye button on every password field ------ */
+  const setPasswordShown = (input, btn, shown) => {
+    input.type = shown ? 'text' : 'password';
+    btn.setAttribute('aria-pressed', String(shown));
+    btn.setAttribute('aria-label', shown ? 'Hide password' : 'Show password');
+    btn.innerHTML = DTI.icon(shown ? 'eye-off' : 'eye');
+  };
+  document.querySelectorAll('input[type="password"]').forEach((input) => {
+    const wrap = document.createElement('span');
+    wrap.className = 'password-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'password-toggle';
+    btn.setAttribute('aria-controls', input.id);
+    wrap.appendChild(btn);
+    setPasswordShown(input, btn, false);
+    btn.addEventListener('click', () => {
+      setPasswordShown(input, btn, input.type === 'password');
+      input.focus();
+    });
+    // Hide again before the form is sent, so the browser never stores it as plain text.
+    input.form?.addEventListener('submit', () => setPasswordShown(input, btn, false));
+  });
+
   // Live character counters: <textarea data-count="#id">
   document.querySelectorAll('[data-count]').forEach((el) => {
     const out = document.querySelector(el.dataset.count);

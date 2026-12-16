@@ -7,7 +7,7 @@
 {% if errors.form %}<div class="flash flash-error mb-2" role="alert">{{ icon('alert') }}<span>{{ errors.form }}</span></div>{% endif %}
 <form method="post" data-validate novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  {{ text_field('email', 'Email', errors, values, type='email', required=True, autocomplete='email') }}
+  {{ text_field('email', 'Email', errors, values, type='email', required=True, autocomplete='email', maxlength=254) }}
   <div class="field">
     <div class="row justify-between"><label for="password" class="required">Password</label><a href="{{ url_for('auth.forgot_password') }}" class="text-sm">Forgot password?</a></div>
     <input id="password" name="password" type="password" required autocomplete="current-password">

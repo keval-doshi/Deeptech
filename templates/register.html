@@ -20,10 +20,10 @@
     </div>
     {{ field_error(errors, 'role') }}
   </fieldset>
-  {{ text_field('name', 'Full name', errors, values, required=True, autocomplete='name') }}
-  {{ text_field('email', 'Work email', errors, values, type='email', required=True, autocomplete='email') }}
+  {{ text_field('name', 'Full name', errors, values, required=True, autocomplete='name', maxlength=80) }}
+  {{ text_field('email', 'Work email', errors, values, type='email', required=True, autocomplete='email', maxlength=254) }}
   <div data-investor-only {% if values.get('role') != 'investor' %}hidden{% endif %}>
-    {{ text_field('firm_name', 'Firm or investor name', errors, values, autocomplete='organization', placeholder='e.g. Meru Ventures, or your name for angels') }}
+    {{ text_field('firm_name', 'Firm or investor name', errors, values, autocomplete='organization', placeholder='e.g. Meru Ventures, or your name for angels', maxlength=120) }}
   </div>
   <div class="form-grid">
     <div class="field {% if errors.password %}has-error{% endif %}"><label for="password" class="required">Password</label><input id="password" name="password" type="password" required minlength="10" autocomplete="new-password">{{ field_error(errors, 'password') }}</div>

@@ -48,6 +48,13 @@ input[type="checkbox"], input[type="radio"] { width: 17px; height: 17px; accent-
 .input-prefix { position: relative; }
 .input-prefix span { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 600; pointer-events: none; }
 .input-prefix input { padding-left: 32px; }
+.password-wrap { position: relative; display: block; }
+.password-wrap input { padding-right: 46px; }
+.password-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; display: grid; place-items: center; background: none; border: 0; border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; }
+.password-toggle:hover { color: var(--ink); }
+.password-toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.password-toggle .icon { width: 18px; height: 18px; }
+input[type="password"]::-ms-reveal { display: none; } /* Edge's own eye would sit next to ours */
 .char-count { font-size: .76rem; color: var(--subtle); text-align: right; }
 .form-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; margin-bottom: 20px; }
 .form-section > h2 { font-size: 1.1rem; display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
@@ -317,5 +324,5 @@ table.table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .app-main > .back-link, .auth-card > .back-link { margin-bottom: 8px; }
 .breadcrumb a[data-back] { min-height: 40px; color: var(--ink); font-size: .9rem; font-weight: 600; }
 
-.alert-bar > span { flex: 1 1 260px; min-width: 0; }
+.alert-bar > span { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
 .alert-bar > .icon { flex-shrink: 0; }

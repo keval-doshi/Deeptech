@@ -111,7 +111,7 @@ def register():
     if request.method == "POST" and allowed:
         values = request.form.to_dict()
         v = Validator(request.form)
-        v.text("name", "Full name", min_len=2, max_len=120).email("email")
+        v.text("name", "Full name", min_len=2, max_len=80).email("email")
         v.choice("role", "Account type", PUBLIC_SIGNUP_ROLES).password("password", "confirm_password")
         if request.form.get("role") == ROLE_INVESTOR:
             v.text("firm_name", "Firm or investor name", min_len=2, max_len=120)

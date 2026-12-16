@@ -54,7 +54,7 @@ class Validator:
         return self
 
     def email(self, field, label="Email", required=True):
-        self.text(field, label, required=required, max_len=255)
+        self.text(field, label, required=required, max_len=254)  # the longest valid address
         value = self.clean.get(field)
         if value and field not in self.errors:
             if not EMAIL_RE.match(value):

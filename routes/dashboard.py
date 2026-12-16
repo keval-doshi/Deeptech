@@ -138,7 +138,7 @@ def settings():
         action = request.form.get("action")
         if action == "profile":
             try:
-                data = Validator(request.form).text("name", "Full name", min_len=2, max_len=120).check()
+                data = Validator(request.form).text("name", "Full name", min_len=2, max_len=80).check()
             except ValidationError as exc:
                 errors = exc.errors
             else:
