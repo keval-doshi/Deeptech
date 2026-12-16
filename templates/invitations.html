@@ -1,0 +1,38 @@
+{% extends "dashboard_base.html" %}
+{% from "_macros.html" import icon, logo_tile %}
+{% block title %}My invitations{% endblock %}
+
+{% block app %}
+<div class="page-intro"><div><span class="crumb">Invitations</span><h1>My invitations</h1><p>Startup teams that invited {{ current_user.email }}.</p></div></div>
+
+{% if not current_user.is_verified %}
+  <div class="card"><div class="card-body">
+    <div class="state">{{ icon('mail') }}<h3>Verify your email to see invitations</h3>
+      <p>Invitations are matched to your email address, so we need to confirm it's yours first. Use the link we emailed you, or the invitation link itself.</p></div>
+  </div></div>
+{% elif not invites %}
+  <div class="card"><div class="card-body">
+    <div class="state">{{ icon('users') }}<h3>No open invitations</h3>
+      <p>When a startup invites {{ current_user.email }} to its team, the invitation appears here.</p>
+      <a class="btn btn-primary" href="{{ url_for('startups.new_startup') }}">List your own startup instead</a></div>
+  </div></div>
+{% else %}
+  <div class="stack gap-md">
+  {% for invite, problem in invites %}
+    <div class="card"><div class="card-body">
+      <div class="row gap-md">{{ logo_tile(invite.startup) }}
+        <div class="flex-fill"><h2 class="text-lg m-0">{{ invite.startup.name }}</h2>
+          <p class="text-muted m-0">{{ invite.invited_by.name if invite.invited_by else 'The team' }} invited you as <strong>{{ invite.role }}</strong>. Expires {{ invite.expires_at|ist }}.</p></div>
+        {% if not problem %}
+        <form method="post" action="{{ url_for('team.accept_by_id', invite_id=invite.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-primary" type="submit">{{ icon('check') }} Accept and join</button>
+        </form>
+        {% endif %}
+      </div>
+      {% if problem %}<div class="flash flash-error mt-2" role="alert">{{ icon('alert') }}<span>{{ problem }}</span></div>{% endif %}
+    </div></div>
+  {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

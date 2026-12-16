@@ -75,6 +75,9 @@ class Startup(TimestampMixin, db.Model):
     address = db.Column(db.String(255))
     logo_path = db.Column(db.String(255))
     cover_path = db.Column(db.String(255))
+    # Private proof-of-company document (path relative to PROOF_FOLDER). Never public.
+    proof_document_path = db.Column(db.String(255))
+    proof_document_name = db.Column(db.String(120))
     is_verified = db.Column(db.Boolean, nullable=False, default=False)
     status = db.Column(db.String(20), nullable=False, default=STATUS_PENDING, index=True)
     rejection_reason = db.Column(db.String(300))
@@ -123,6 +126,12 @@ class Startup(TimestampMixin, db.Model):
             return f"/static/{self.cover_path}"
         return self.category.cover_url
 
+    @property
+    def cover_small_url(self):
+        """The cover sized for cards (falls back to the full cover)."""
+        from utils.uploads import small_url
+        return small_url(self.cover_url)
+
     def to_card(self, rank=None, saved=False):
         """Public, list-safe representation. Never includes bid data."""
         funding = self.funding
@@ -136,9 +145,8 @@ class Startup(TimestampMixin, db.Model):
             "tags": self.tag_list[:3],
             "location": self.location,
             "city": self.city,
-            "is_verified": self.is_verified,
             "logo_url": self.logo_url,
-            "cover_url": self.cover_url,
+            "cover_url": self.cover_small_url,  # cards only: the small copy
             "initials": self.initials,
             "looking_for_funds": bool(funding and funding.is_raising),
             "funding_stage": funding.stage if funding else None,
@@ -155,7 +163,8 @@ class Startup(TimestampMixin, db.Model):
             "founded_year": self.founded_year,
             "team_size": self.team_size,
             "website": self.website,
-            "contact_email": self.contact_email,
+            # contact_email is deliberately absent: it is shared only through an accepted
+            # introduction (see IntroductionRequest.to_dict), so the platform records every contact.
             "address": self.address,
             "tags": self.tag_list,
             "founders": [f.to_dict() for f in self.founders],

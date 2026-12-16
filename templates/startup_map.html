@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Startup Map of India{% endblock %}
+{% block description %}A 3D map of India's deep-tech startups: {{ data.placed }} startups pinned to their home cities. Filter by sector and see who is raising.{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/map.css') }}">{% endblock %}
+
+{% block content %}
+<section class="page-hero dark map-hero">
+  <div class="container">
+    <p class="eyebrow">Startup Map</p>
+    <h1>Where India builds deep tech</h1>
+    <p>Every listed startup, pinned to its home city. Turn the map, zoom in, and pick a pin to meet the teams there.</p>
+    <dl class="map-stats">
+      <div><dt>Startups on the map</dt><dd>{{ data.placed }}</dd></div>
+      <div><dt>Cities</dt><dd>{{ city_count }}</dd></div>
+      <div><dt>States and UTs</dt><dd>{{ data.places|map(attribute='state')|unique|list|length }}</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="section-sm map-section no-script" data-startup-map
+         data-endpoint="{{ url_for('startup_map.api_map') }}"
+         data-states="{{ url_for('static', filename='data/india-states.json') }}">
+  <div class="container">
+    <form class="map-filters" data-map-filters role="search" aria-label="Filter the map">
+      <select name="category" aria-label="Sector">
+        <option value="">All sectors</option>
+        {% for c in nav_categories %}<option value="{{ c.slug }}">{{ c.name }}</option>{% endfor %}
+      </select>
+      <label class="chip map-toggle"><input type="checkbox" name="raising" value="1"> Looking for funds</label>
+      <noscript><button class="btn btn-sm btn-ghost" type="submit" disabled>Filters need JavaScript</button></noscript>
+      <p class="map-summary" data-map-summary aria-live="polite">{{ data.placed }} startup{{ '' if data.placed == 1 else 's' }} across {{ city_count }} cit{{ 'y' if city_count == 1 else 'ies' }}</p>
+    </form>
+
+    <div class="map-layout">
+      <div class="map-stage" data-map-stage role="region" aria-label="3D map of India with startup pins">
+        <div class="map-canvas" data-map-canvas></div>
+        <div class="map-labels" data-map-labels aria-hidden="true"></div>
+        <div class="map-tip" data-map-tip hidden></div>
+        <div class="map-loading" data-map-loading aria-hidden="true"><span class="map-spinner"></span>Drawing India…</div>
+        <div class="map-fallback" data-map-fallback hidden>
+          {{ icon('globe', 'icon-lg') }}
+          <p><strong>Your browser can't show the 3D map.</strong> Every startup is still in the list, grouped by city.</p>
+        </div>
+        <noscript><div class="map-fallback">{{ icon('globe', 'icon-lg') }}<p><strong>The 3D map needs JavaScript.</strong> Every startup is in the list, grouped by city.</p></div></noscript>
+        <div class="map-controls" role="group" aria-label="Map view">
+          <button type="button" class="map-ctl" data-map-zoom="in" aria-label="Zoom in" title="Zoom in">{{ icon('plus') }}</button>
+          <button type="button" class="map-ctl" data-map-zoom="out" aria-label="Zoom out" title="Zoom out"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+          <button type="button" class="map-ctl" data-map-zoom="reset" aria-label="Reset view" title="Reset view">{{ icon('refresh') }}</button>
+        </div>
+        <div class="map-legend" aria-hidden="true">
+          <span><i class="map-dot"></i>City</span>
+          <span><i class="map-dot approx"></i>State only</span>
+          <span class="map-legend-note">Taller pin, more startups</span>
+        </div>
+        <p class="map-help" aria-hidden="true">
+          <span class="for-mouse">Drag to turn · Right-drag to move · Scroll to zoom</span>
+          <span class="for-touch">Two fingers to turn and zoom · Tap a pin</span>
+        </p>
+      </div>
+
+      <aside class="map-panel" data-map-panel aria-live="polite" aria-label="Startups by place">
+        <div class="map-panel-head">
+          <h2 tabindex="-1">Startups by city</h2>
+          <p>{% if data.places %}{{ data.placed }} startup{{ '' if data.placed == 1 else 's' }} in {{ data.places|length }} place{{ '' if data.places|length == 1 else 's' }}.{% else %}No startups are listed yet.{% endif %}</p>
+        </div>
+        {% if data.places %}
+        <ol class="map-city-list static">
+          {% for p in data.places %}
+          <li><details>
+            <summary>
+              <span class="map-city-name">{{ p.name }}{% if p.precision == 'state' %} <em>(state)</em>{% endif %}</span>
+              <span class="map-city-state">{{ p.state if p.precision == 'city' else 'City not recognised' }}</span>
+              <span class="map-city-count">{{ p.count }}</span>
+            </summary>
+            <ul class="map-startups">
+              {% for s in p.startups %}
+              <li><a class="map-startup" href="{{ s.url }}"><span class="map-startup-body"><strong>{{ s.name }}</strong><span class="map-startup-tagline">{{ s.tagline }}</span></span></a></li>
+              {% endfor %}
+            </ul>
+          </details></li>
+          {% endfor %}
+        </ol>
+        {% endif %}
+        {% if data.unplaced %}<p class="map-note">{{ icon('info') }} {{ data.unplaced }} startup{{ '' if data.unplaced == 1 else 's' }} couldn't be placed because the city wasn't recognised.</p>{% endif %}
+      </aside>
+    </div>
+
+    <p class="map-credit">Pins mark each startup's city, not its street address.
+      Boundaries © <a href="https://github.com/datameet/maps" target="_blank" rel="noopener noreferrer">DataMeet</a> (CC BY 4.0) ·
+      Places © <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> (CC BY 4.0) ·
+      <a href="{{ url_for('startups.credits') }}">Credits</a></p>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}<script type="module" src="{{ url_for('static', filename='js/startup-map.js') }}"></script>{% endblock %}

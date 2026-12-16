@@ -17,11 +17,12 @@
 {% if errors and errors.get(name) %}<span class="error-text" id="{{ name }}-error">{{ errors[name] }}</span>{% endif %}
 {%- endmacro %}
 
-{% macro text_field(name, label, errors={}, values={}, type="text", required=False, autocomplete=None, placeholder="", hint=None) -%}
+{% macro text_field(name, label, errors={}, values={}, type="text", required=False, autocomplete=None, placeholder="", hint=None, maxlength=None) -%}
 <div class="field {% if errors.get(name) %}has-error{% endif %}">
   <label for="{{ name }}" {% if required %}class="required"{% endif %}>{{ label }}</label>
   <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ values.get(name, '') if type != 'password' else '' }}"
          {% if required %}required{% endif %} {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+         {% if maxlength %}maxlength="{{ maxlength }}"{% endif %}
          placeholder="{{ placeholder }}" {% if errors.get(name) %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
   {% if hint %}<span class="hint">{{ hint }}</span>{% endif %}
   {{ field_error(errors, name) }}

@@ -17,23 +17,28 @@
                       ('bids', 'bidding.manage', 'gavel', 'Manage Bids'),
                       ('history', 'bidding.history', 'history', 'Bid History'),
                       ('profile', 'dashboard.company_profile', 'building', 'Company Profile'),
+                      ('funding', 'dashboard.company_profile#funding', 'wallet', 'Fundraising'),
+                      ('saved', 'dashboard.saved', 'bookmark', 'Saved Startups'),
                       ('team', 'team.team_page', 'users', 'Team'),
                       ('payments', 'dashboard.payments', 'credit-card', 'Payments'),
                       ('settings', 'dashboard.settings', 'settings', 'Settings')] %}
     {% elif current_user.is_startup_owner and current_user.primary_startup %}
       {% set links = [('dashboard', 'dashboard.overview', 'home', 'Dashboard'),
                       ('profile', 'dashboard.company_profile', 'building', 'Company Profile'),
+                      ('funding', 'dashboard.company_profile#funding', 'wallet', 'Fundraising'),
+                      ('saved', 'dashboard.saved', 'bookmark', 'Saved Startups'),
                       ('team', 'team.team_page', 'users', 'Team'),
                       ('settings', 'dashboard.settings', 'settings', 'Settings')] %}
     {% elif current_user.is_startup_owner %}
-      {% set links = [('settings', 'dashboard.settings', 'settings', 'Settings')] %}
+      {% set links = [('invitations', 'team.invitations', 'mail', 'Invitations'), ('settings', 'dashboard.settings', 'settings', 'Settings')] %}
     {% elif current_user.is_investor %}
       {% set links = [('workspace', 'investors.workspace', 'briefcase', 'Investor Workspace'), ('settings', 'dashboard.settings', 'settings', 'Settings')] %}
     {% else %}
       {% set links = [('admin', 'admin.console', 'shield-check', 'Admin Console'), ('settings', 'dashboard.settings', 'settings', 'Settings')] %}
     {% endif %}
     {% for key, endpoint, ic, label in links %}
-      <a class="side-link" href="{{ url_for(endpoint) }}" {% if active == key %}aria-current="page"{% endif %}>{{ icon(ic) }} {{ label }}</a>
+      {% set ep, _, anchor = endpoint.partition('#') %}
+      <a class="side-link" href="{{ url_for(ep, _anchor=anchor or None) }}" {% if active == key %}aria-current="page"{% endif %}>{{ icon(ic) }} {{ label }}</a>
     {% endfor %}
     {% if startup and startup.is_public %}
       <a class="side-link" href="{{ url_for('startups.profile', slug=startup.slug) }}">{{ icon('eye') }} Public profile</a>
@@ -51,7 +56,7 @@
     {{ flashes() }}
     {% if current_user.is_authenticated and not current_user.is_verified %}
     <div class="alert-bar warning mt-2">
-      {{ icon('mail') }} <span>Please verify <strong>{{ current_user.email }}</strong> to place bids and request introductions.</span>
+      {{ icon('mail') }} <span>Please verify <strong>{{ current_user.email }}</strong> {{ 'to publish your listing and place bids.' if current_user.is_startup_owner else 'to request introductions.' }}</span>
       <form method="post" action="{{ url_for('auth.resend_verification') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.path }}">
         <button class="btn btn-sm btn-ghost" type="submit">Resend email</button>

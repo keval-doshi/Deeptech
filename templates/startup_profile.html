@@ -10,7 +10,7 @@
 {% set funding = startup.funding %}
 {% if not startup.is_public %}
 <div class="container"><div class="alert-bar warning mt-2">
-  {{ icon('info') }} This profile is <strong>{{ startup.status }}</strong> and only visible to your team{% if startup.rejection_reason %}: {{ startup.rejection_reason }}{% endif %}.
+  {{ icon('info') }} This profile is <strong>{{ startup.status }}</strong> and only visible to your team.
 </div></div>
 {% endif %}
 
@@ -20,7 +20,7 @@
     <div class="profile-head">
       {{ logo_tile(startup, 'lg') }}
       <div>
-        <h1>{{ startup.name }}{% if startup.is_verified %}<svg class="icon verified" role="img" aria-label="Verified startup"><use href="{{ url_for('static', filename='images/icons.svg') }}#verified"></use></svg>{% endif %}</h1>
+        <h1>{{ startup.name }}</h1>
         <p class="tagline">{{ startup.tagline }}</p>
         <div class="row row-wrap gap-sm">
           <a class="badge badge-primary" href="{{ url_for('startups.index', category=startup.category.slug, _anchor='startups') }}">{{ icon(startup.category.icon) }} {{ startup.category.name }}</a>
@@ -32,11 +32,18 @@
     <div class="profile-actions">
       {% if startup.website %}<a class="btn btn-ghost" href="{{ startup.website }}" target="_blank" rel="noopener noreferrer nofollow">Visit Website {{ icon('external', 'icon-sm') }}</a>{% endif %}
       {% if current_user.is_authenticated and current_user.is_investor %}
+        {% if intro_status == 'accepted' and startup.contact_email %}
+        <a class="btn btn-primary" href="mailto:{{ startup.contact_email }}?subject={{ ('Introduction via ' ~ site_name)|urlencode }}">{{ icon('mail') }} Email the team</a>
+        {% else %}
         <button class="btn btn-primary" type="button" data-open-modal="intro-modal" {% if intro_status %}disabled{% endif %}>{{ icon('send') }} {{ 'Introduction ' ~ intro_status if intro_status else 'Request Introduction' }}</button>
-      {% elif startup.contact_email %}
-        <a class="btn btn-primary" href="mailto:{{ startup.contact_email }}?subject={{ ('Hello from DeeptechIndia.in')|urlencode }}">{{ icon('mail') }} Contact</a>
+        {% endif %}
+      {% elif can_manage %}
+        {% if current_user.is_startup_owner_member %}<a class="btn btn-boost" href="{{ url_for('bidding.manage') }}">{{ icon('rocket', 'icon-sm') }} <span>Boost ranking</span></a>{% endif %}
+        {% if not (funding and funding.is_raising) %}<a class="btn btn-outline" href="{{ url_for('dashboard.company_profile', _anchor='funding') }}">{{ icon('wallet', 'icon-sm') }} I'm looking for funds</a>{% endif %}
+      {% elif not current_user.is_authenticated %}
+        <a class="btn btn-primary" href="{{ url_for('auth.register', role='investor') }}">{{ icon('send') }} Connect as an investor</a>
       {% endif %}
-      <button class="btn btn-ghost save-btn" type="button" data-save-startup="{{ startup.id }}" aria-pressed="{{ 'true' if saved else 'false' }}" data-saved-text="Following" data-unsaved-text="Follow">{{ icon('user-plus') }} <span data-save-label>{{ 'Following' if saved else 'Follow' }}</span></button>
+      {% if not can_manage %}<button class="btn btn-ghost save-btn" type="button" data-save-startup="{{ startup.id }}" aria-pressed="{{ 'true' if saved else 'false' }}" data-saved-text="Following" data-unsaved-text="Follow">{{ icon('user-plus') }} <span data-save-label>{{ 'Following' if saved else 'Follow' }}</span></button>{% endif %}
       {% if can_manage %}<a class="btn btn-soft" href="{{ url_for('dashboard.company_profile') }}">{{ icon('edit') }} Edit profile</a>{% endif %}
     </div>
   </div>
@@ -62,7 +69,7 @@
           </dl>
           <dl>
             <dt>Website</dt><dd>{% if startup.website %}<a href="{{ startup.website }}" target="_blank" rel="noopener noreferrer nofollow">{{ startup.website.split('//')[-1] }}</a>{% else %}—{% endif %}</dd>
-            <dt>Email</dt><dd>{% if startup.contact_email %}<a href="mailto:{{ startup.contact_email }}">{{ startup.contact_email }}</a>{% else %}—{% endif %}</dd>
+            <dt>Email</dt><dd>{% if not startup.contact_email %}—{% elif can_manage or intro_status == 'accepted' or (current_user.is_authenticated and current_user.is_admin) %}<a href="mailto:{{ startup.contact_email }}">{{ startup.contact_email }}</a>{% else %}<span class="text-muted">{{ icon('lock', 'icon-sm') }} Shared after an accepted introduction</span>{% endif %}</dd>
             <dt>Address</dt><dd>{{ startup.address or '—' }}</dd>
           </dl>
         </div>
@@ -92,7 +99,7 @@
         <div class="product-grid">
           {% for p in startup.products %}
           <article class="product-card">
-            <div class="img" style="background-image:url('{{ url_for('static', filename=p.image_path) if p.image_path else startup.cover_url }}')" role="img" aria-label="{{ p.name }}"></div>
+            <div class="img" style="background-image:url('{{ (url_for('static', filename=p.image_path) if p.image_path else startup.cover_url)|small }}')" role="img" aria-label="{{ p.name }}"></div>
             <div class="body"><div><strong>{{ p.name }}</strong>{% if p.summary %}<p>{{ p.summary }}</p>{% endif %}</div>{{ icon('arrow-right', 'icon-sm') }}</div>
           </article>
           {% endfor %}
@@ -108,7 +115,7 @@
           <div class="gallery-track" data-gallery>
             {% for g in startup.gallery %}
             <button type="button" data-lightbox="{{ url_for('static', filename=g.image_path) }}" data-caption="{{ g.caption }}" aria-label="Open image: {{ g.caption or 'gallery image ' ~ loop.index }}">
-              <img src="{{ url_for('static', filename=g.image_path) }}" alt="{{ g.caption }}" loading="lazy">
+              <img src="{{ url_for('static', filename=g.image_path)|small }}" alt="{{ g.caption }}" loading="lazy">
             </button>
             {% endfor %}
           </div>
@@ -132,7 +139,7 @@
           {% for s in similar %}
           <a class="similar-card" href="{{ url_for('startups.profile', slug=s.slug) }}">
             {{ logo_tile(s, 'sm') }}
-            <div><strong>{{ s.name }}{% if s.is_verified %}<svg class="icon verified" aria-label="Verified" role="img"><use href="{{ url_for('static', filename='images/icons.svg') }}#verified"></use></svg>{% endif %}</strong>
+            <div><strong>{{ s.name }}</strong>
               <span class="meta">{{ s.category.name }}</span><br><span class="meta">{{ icon('map-pin') }} {{ s.location }}</span></div>
           </a>
           {% endfor %}
@@ -177,16 +184,19 @@
   </div>
 </div>
 
+{% if startup.gallery %}
+{# The image gets its src when the viewer opens; an empty src is a broken image. #}
 <div class="modal-backdrop lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Image viewer">
   <div class="modal">
     <div class="modal-head"><h2 data-lightbox-caption></h2><button class="icon-btn" type="button" data-close-modal aria-label="Close">{{ icon('x') }}</button></div>
-    <div class="modal-body"><img src="" alt="" data-lightbox-img></div>
+    <div class="modal-body"><img alt="" data-lightbox-img></div>
     <div class="modal-foot justify-between">
       <button class="icon-btn" type="button" data-lightbox-step="-1" aria-label="Previous image">{{ icon('chevron-left') }}</button>
       <button class="icon-btn" type="button" data-lightbox-step="1" aria-label="Next image">{{ icon('chevron-right') }}</button>
     </div>
   </div>
 </div>
+{% endif %}
 
 {% if current_user.is_authenticated and current_user.is_investor and not intro_status %}
 <div class="modal-backdrop" id="intro-modal" role="dialog" aria-modal="true" aria-labelledby="intro-title">

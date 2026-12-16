@@ -38,13 +38,14 @@
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="{{ url_for('startups.index') }}" aria-label="{{ site_name }} home">
-        <img class="brand-logo" src="{{ url_for('static', filename='images/logo.png') }}" alt="" width="49" height="40">
-        <span>DeeptechIndia<em>.in</em></span>
+        <img class="brand-logo" src="{{ url_for('static', filename='images/logo.png') }}" alt="" width="37" height="40">
+        <span>DeeptechIndia<em>.org</em></span>
       </a>
 
       <nav class="main-nav" id="main-nav" aria-label="Main">
         <a href="{{ url_for('funding.index') }}" {% if request.endpoint == 'funding.index' %}aria-current="page"{% endif %}>Looking for Funds</a>
         <a href="{{ url_for('investors.workspace') }}" {% if request.endpoint == 'investors.workspace' %}aria-current="page"{% endif %}>Investors</a>
+        <a href="{{ url_for('startup_map.index') }}" {% if request.endpoint == 'startup_map.index' %}aria-current="page"{% endif %}>Startup Map</a>
         <div class="nav-mobile-extra">
           <a href="{{ url_for('startups.index', _anchor='search') }}" data-search-link>{{ icon('search') }} Search startups</a>
           {% if not current_user.is_authenticated %}
@@ -56,6 +57,9 @@
       <div class="header-actions">
         <a class="icon-btn hide-sm" href="{{ url_for('startups.index', _anchor='search') }}" aria-label="Search startups" data-search-link>{{ icon('search') }}</a>
         {% if current_user.is_authenticated %}
+          {% if current_user.is_startup_owner_member and current_user.primary_startup %}
+          <a class="btn btn-boost" href="{{ url_for('bidding.manage') }}" title="Boost your ranking: bid for a promoted spot">{{ icon('rocket', 'icon-sm') }}<span>Boost</span></a>
+          {% endif %}
           <div class="nav-dropdown">
             <button type="button" class="icon-btn" aria-label="Notifications{% if unread_notifications %} ({{ unread_notifications }} unread){% endif %}" aria-expanded="false" aria-controls="notif-menu" data-dropdown data-notifications>
               {{ icon('bell') }}
@@ -83,10 +87,12 @@
               {% else %}
                 <a class="dropdown-item" href="{{ url_for('dashboard.overview') }}">{{ icon('home') }} Dashboard</a>
                 {% if current_user.is_startup_owner_member %}
-                <a class="dropdown-item" href="{{ url_for('bidding.manage') }}">{{ icon('gavel') }} Manage bids</a>
+                <a class="dropdown-item" href="{{ url_for('bidding.manage') }}">{{ icon('rocket') }} Boost ranking (Manage bids)</a>
                 {% endif %}
                 {% if current_user.primary_startup %}
                 <a class="dropdown-item" href="{{ url_for('dashboard.company_profile') }}">{{ icon('building') }} Company profile</a>
+                <a class="dropdown-item" href="{{ url_for('dashboard.company_profile', _anchor='funding') }}">{{ icon('wallet') }} Fundraising</a>
+                <a class="dropdown-item" href="{{ url_for('dashboard.saved') }}">{{ icon('bookmark') }} Saved startups</a>
                 {% endif %}
               {% endif %}
               <a class="dropdown-item" href="{{ url_for('dashboard.settings') }}">{{ icon('settings') }} Account settings</a>
@@ -117,13 +123,14 @@
     <div class="container">
       <div class="footer-grid">
         <div>
-          <a class="brand" href="{{ url_for('startups.index') }}"><img class="brand-logo" src="{{ url_for('static', filename='images/logo.png') }}" alt="" width="49" height="40"><span>DeeptechIndia<em>.in</em></span></a>
+          <a class="brand" href="{{ url_for('startups.index') }}"><img class="brand-logo" src="{{ url_for('static', filename='images/logo.png') }}" alt="" width="37" height="40"><span>DeeptechIndia<em>.org</em></span></a>
           <p class="mt-2">A curated platform to discover Indian deep-tech startups building for global impact.</p>
         </div>
         <div>
           <h4>Discover</h4>
-          <a href="{{ url_for('startups.index', _anchor='startups') }}">All startups</a>
+          <a href="{{ url_for('startups.directory') }}">All startups</a>
           <a href="{{ url_for('funding.index') }}">Looking for funds</a>
+          <a href="{{ url_for('startup_map.index') }}">Startup map</a>
         </div>
         <div>
           <h4>For founders</h4>
@@ -141,13 +148,15 @@
           <a href="{{ url_for('pages.contact') }}">Contact us</a>
           <a href="{{ url_for('pages.terms') }}">Terms of Use</a>
           <a href="{{ url_for('pages.privacy') }}">Privacy Policy</a>
-          <a href="{{ url_for('pages.refunds') }}">Refund Policy</a>
+          <a href="{{ url_for('pages.refunds') }}">Cancellation &amp; Refund Policy</a>
+          <a href="{{ url_for('pages.pricing') }}">Pricing</a>
+          <a href="{{ url_for('pages.delivery') }}">Shipping &amp; Delivery</a>
           <a href="{{ url_for('pages.promoted_terms') }}">Promoted listing terms</a>
         </div>
       </div>
       <div class="footer-bottom">
-        <span>© {{ current_year }} {{ site_name }}. Promoted positions are paid placements and are labelled as such.</span>
-        <span><a href="{{ url_for('startups.credits') }}">Image credits</a> · Made in India</span>
+        <span>© {{ current_year }} {{ site_name }}{% if legal_entity %}, operated by {{ legal_entity }}{% endif %}. Promoted positions are paid placements and are labelled as such.</span>
+        <span><a href="{{ url_for('startups.credits') }}">Credits</a> · Made in India</span>
       </div>
     </div>
   </footer>
@@ -166,6 +175,7 @@
     </div>
   </div>
 
+  <button class="to-top" type="button" data-to-top aria-label="Back to top">{{ icon('arrow-up') }}</button>
   <script src="{{ url_for('static', filename='js/main.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>

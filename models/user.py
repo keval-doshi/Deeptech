@@ -1,3 +1,7 @@
+import hashlib
+import hmac
+
+from flask import current_app
 from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -38,6 +42,28 @@ class User(UserMixin, TimestampMixin, db.Model):
 
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
+
+    def session_key(self):
+        """Short keyed digest of the password hash. It changes whenever the
+        password does, which invalidates every session and remember cookie
+        issued before the change."""
+        secret = current_app.config["SECRET_KEY"]
+        secret = secret if isinstance(secret, bytes) else str(secret).encode()
+        return hmac.new(secret, self.password_hash.encode(), hashlib.sha256).hexdigest()[:16]
+
+    def get_id(self):
+        # Stored in the session and the remember cookie by Flask-Login.
+        return f"{self.id}:{self.session_key()}"
+
+    @classmethod
+    def from_session_id(cls, value):
+        user_id, _, key = str(value).partition(":")
+        if not user_id.isdigit() or not key:
+            return None  # also rejects ids issued before session keys existed
+        user = db.session.get(cls, int(user_id))
+        if user is None or not user.is_active or not hmac.compare_digest(key, user.session_key()):
+            return None
+        return user
 
     @property
     def is_active(self):

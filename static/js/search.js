@@ -4,23 +4,20 @@
  *   data-endpoint        API URL returning {items, page, pages, total, per_page}
  *   data-per-page        page size
  *   data-view            "rows" (leaderboard) | "grid" (cards)
- *   data-infinite        "true" = append pages as you scroll (with a Load more fallback)
+ *   data-infinite        "true" = append pages as you scroll
+ *   data-auto-pages      infinite scroll auto-loads this many pages, then asks (default 5)
  *   data-sync-url        "true" = mirror filters in the address bar
  *   data-global-filters  "true" = [data-set-filter] controls anywhere on the page filter this list
  *   data-fixed-*         filters that are always sent (e.g. data-fixed-category)
  *   [data-listing-filters]  form whose named controls are filters
  *   [data-filter-control]   extra named controls outside the form
  *   [data-set-filter][data-value]  chips/tabs that set one filter ([data-scroll-to-list] also scrolls)
- *   [data-listing-results|pagination|summary|more|sentinel]  render targets
+ *   [data-listing-results|pagination|summary|sentinel]  render targets
+ *   [data-listing-all]   link to the full directory, shown once auto-loading stops; keeps the filters
  */
 (function () {
   'use strict';
   const { api, escape, icon } = window.DTI;
-  const ICONS = document.body.dataset.icons;
-  const AUTO_PAGES = 5; // infinite scroll auto-loads this many pages, then asks
-
-  const verified = (s) => (s.is_verified
-    ? `<svg class="icon verified" aria-label="Verified" role="img"><use href="${ICONS}#verified"></use></svg>` : '');
 
   function logoHtml(s, size = '') {
     return s.logo_url
@@ -48,7 +45,7 @@
         <span class="lb-rank">#${n}</span>
         ${logoHtml(s)}
         <div class="lb-main">
-          <h3><a href="${s.url}" class="lb-link">${escape(s.name)}</a>${verified(s)}
+          <h3><a href="${s.url}" class="lb-link">${escape(s.name)}</a>
             ${s.promoted_rank ? `<span class="lb-promoted" title="Paid placement">${icon('crown')} Promoted</span>` : ''}</h3>
           <p>${escape(s.tagline)}</p>
           <div class="lb-meta">
@@ -75,7 +72,7 @@
         </a>
         <div class="body">
           ${logoHtml(s, 'sm')}
-          <h3><a href="${s.url}">${escape(s.name)}</a>${verified(s)}</h3>
+          <h3><a href="${s.url}">${escape(s.name)}</a></h3>
           <div class="row row-wrap gap-sm">
             <span class="badge">${escape(s.category.name)}</span>
             <span class="meta">${icon('map-pin')} ${escape(s.city)}</span>
@@ -114,14 +111,15 @@
     const results = root.querySelector('[data-listing-results]');
     const pager = root.querySelector('[data-listing-pagination]');
     const summary = root.querySelector('[data-listing-summary]');
-    const moreBtn = root.querySelector('[data-listing-more]');
     const sentinel = root.querySelector('[data-listing-sentinel]');
+    const allLink = root.querySelector('[data-listing-all]');
     const activityTpl = root.querySelector('[data-activity-template]');
     const form = root.querySelector('[data-listing-filters]');
     const endpoint = root.dataset.endpoint;
     const perPage = root.dataset.perPage || '6';
     const syncUrl = root.dataset.syncUrl === 'true';
     const infinite = root.dataset.infinite === 'true';
+    const autoPages = parseInt(root.dataset.autoPages || '5', 10);
     const scope = root.dataset.globalFilters === 'true' ? document : root;
     let view = root.dataset.view || 'rows';
     let controller = null;
@@ -209,16 +207,15 @@
       loading = true;
       if (!append) {
         loaded = 0;
-        results.className = view === 'grid' ? 'startup-grid' : (infinite ? 'leaderboard' : 'startup-list');
+        results.className = view === 'grid' ? 'startup-grid' : 'leaderboard';
         results.innerHTML = skeleton(view, Math.min(+perPage, 6));
-      } else if (moreBtn) {
-        window.DTI.setLoading(moreBtn, true, 'Loading…');
       }
       results.setAttribute('aria-busy', 'true');
       try {
         const data = await api(`${endpoint}?${query}`, { signal: controller.signal });
         pages = data.pages;
-        const render = view === 'grid' ? cardHtml : (s, i) => rowHtml(s, loaded + i + 1);
+        const offset = infinite ? loaded : (data.page - 1) * data.per_page;  // page 2 of 20 starts at #21
+        const render = view === 'grid' ? cardHtml : (s, i) => rowHtml(s, offset + i + 1);
         const html = data.items.map((s, i) => render(s, i)).join('');
         if (!append) {
           results.innerHTML = data.items.length ? html
@@ -239,14 +236,19 @@
             summary.textContent = `Showing ${start}–${end} of ${data.total.toLocaleString('en-IN')} startups`;
           }
         }
-        if (moreBtn) {
-          window.DTI.setLoading(moreBtn, false);
-          moreBtn.hidden = !(infinite && page < pages && page >= AUTO_PAGES);
+        if (allLink) {
+          const carry = collect();
+          ['page', 'per_page'].forEach((k) => carry.delete(k));
+          if (carry.get('tab') === 'trending') carry.delete('tab');
+          if (carry.get('sort') === 'promoted') carry.delete('sort');
+          allLink.href = `${allLink.dataset.base}${carry.toString() ? '?' + carry : ''}`;
+          allLink.hidden = !(page < pages && page >= autoPages);
+          const count = allLink.querySelector('[data-listing-all-count]');
+          if (count) count.textContent = data.total.toLocaleString('en-IN');
         }
         root.dispatchEvent(new CustomEvent('listing:loaded', { detail: data }));
       } catch (err) {
         if (err.name === 'AbortError') return;
-        if (moreBtn) window.DTI.setLoading(moreBtn, false);
         if (!append) {
           results.innerHTML = `<div class="state error">${icon('alert')}<h3>Couldn't load startups</h3><p>${escape(err.message)}</p>
             <button class="btn btn-ghost" type="button" data-retry>Try again</button></div>`;
@@ -299,7 +301,6 @@
         root.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
       }
-      if (e.target.closest('[data-listing-more]')) { loadNext(); return; }
       if (e.target.closest('[data-retry]')) { load(); return; }
       if (e.target.closest('[data-clear-filters]')) {
         controls().forEach((el) => { if (el.type === 'checkbox') el.checked = false; else if (el.name !== 'sort' && el.name !== 'tab') el.value = ''; });
@@ -318,7 +319,7 @@
 
     if (infinite && sentinel && 'IntersectionObserver' in window) {
       new IntersectionObserver((entries) => {
-        if (entries.some((en) => en.isIntersecting) && page < AUTO_PAGES) loadNext();
+        if (entries.some((en) => en.isIntersecting) && page < autoPages) loadNext();
       }, { rootMargin: '600px 0px' }).observe(sentinel);
     }
 

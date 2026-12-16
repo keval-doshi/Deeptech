@@ -7,6 +7,11 @@
 </div></section>
 <div class="container section-sm">
   {% if not reviewed %}<div class="alert-bar warning" role="note">Draft pending legal review. This text describes how the platform works today, but it has not yet been approved by a lawyer.</div>{% endif %}
-  <article class="prose">{% block legal %}{% endblock %}</article>
+  <article class="prose">{% block legal %}{% endblock %}
+    <h2>Company details</h2>
+    <p><strong>Legal name:</strong> {{ entity }}<br>
+      <strong>Registered office:</strong> {{ address }}<br>
+      <strong>Email:</strong> <a href="mailto:{{ support_email }}">{{ support_email }}</a></p>
+  </article>
 </div>
 {% endblock %}

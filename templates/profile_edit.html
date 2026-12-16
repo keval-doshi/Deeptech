@@ -16,10 +16,8 @@
   </div>
 </div>
 
-{% if startup.status == 'rejected' %}
-<div class="alert-bar danger">{{ icon('alert') }} <span><strong>Changes requested:</strong> {{ startup.rejection_reason or 'Please update your listing.' }} Saving the Basics tab resubmits your listing for review.</span></div>
-{% elif startup.status == 'pending' %}
-<div class="alert-bar info">{{ icon('clock') }} <span>Your listing is under review. You can keep editing while we take a look; bidding opens once it's approved.</span></div>
+{% if startup.status != 'published' %}
+<div class="alert-bar warning">{{ icon('alert') }} <span>Your listing is not public right now. You can keep editing; contact support to have it published again.</span></div>
 {% endif %}
 <div class="card">
   <div class="tabs inset" role="tablist" data-tabs="hash">
@@ -41,6 +39,16 @@
           <div class="flex-grow"><span class="label">Cover image</span>
             <label class="dropzone mt-1"><img class="preview" src="{{ startup.cover_url }}" alt="Current cover">{{ icon('image') }}<span>Change cover</span><input type="file" name="cover" accept="image/png,image/jpeg,image/webp" data-preview></label></div>
         </div>
+        <div class="field mb-2">
+          <span class="label">Proof of company (private)</span>
+          {% if startup.proof_document_path %}
+          <p class="text-muted m-0" style="font-size:.86rem">{{ icon('file-text', 'icon-sm') }} Current: <a class="card-link" href="{{ url_for('startups.proof_document', startup_id=startup.id) }}">{{ startup.proof_document_name }}</a></p>
+          {% endif %}
+          {% if current_user.is_startup_owner_member %}
+          <label for="proof_document" class="text-muted" style="font-size:.86rem">Replace it with a newer document (PDF, PNG, JPG or WebP). Only our team can see it.</label>
+          <input id="proof_document" type="file" name="proof_document" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp">
+          {% endif %}
+        </div>
         <div class="form-grid">
           <div class="field"><label for="name" class="required">Startup name</label><input id="name" name="name" value="{{ startup.name }}" required minlength="2" maxlength="120"></div>
           <div class="field"><label for="category_id" class="required">Category</label><select id="category_id" name="category_id" required>{% for c in categories %}<option value="{{ c.id }}" {% if c.id == startup.category_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
@@ -49,7 +57,7 @@
           <div class="field"><label for="tags">Focus areas</label><input id="tags" name="tags" value="{{ startup.tags }}" maxlength="255"></div>
           <div class="field"><label for="founded_year" class="required">Founded</label><input id="founded_year" name="founded_year" type="number" min="1950" max="{{ current_year }}" value="{{ startup.founded_year or '' }}" required></div>
           <div class="field"><label for="team_size" class="required">Team size</label><select id="team_size" name="team_size" required>{% for t in team_sizes %}<option {% if t == startup.team_size %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
-          <div class="field"><label for="city" class="required">City</label><input id="city" name="city" value="{{ startup.city }}" required></div>
+          <div class="field"><label for="city" class="required">City</label><input id="city" name="city" value="{{ startup.city }}" required minlength="2" maxlength="80" autocomplete="address-level2" list="city-options" data-state-field="#state"><span class="hint">Pick a city from the list so your startup shows up on the Startup Map.</span>{% include "_city_options.html" %}</div>
           <div class="field"><label for="state">State</label><input id="state" name="state" value="{{ startup.state }}"></div>
           <div class="field"><label for="website">Website</label><input id="website" name="website" type="url" value="{{ startup.website or '' }}"></div>
           <div class="field"><label for="contact_email" class="required">Contact email</label><input id="contact_email" name="contact_email" type="email" value="{{ startup.contact_email or '' }}" required></div>
@@ -62,7 +70,8 @@
     <!-- Funding -->
     <section class="tab-panel" id="funding" role="tabpanel" hidden>
       <form data-api-form data-action="{{ url_for('startups.api_update_funding', startup_id=startup.id) }}" data-method="PUT" data-encoding="json" data-success="Funding details saved." class="mw-md">
-        <div class="field"><label class="check"><input type="checkbox" name="is_raising" {% if f and f.is_raising %}checked{% endif %}> We are currently looking for funds</label></div>
+        <div class="alert-bar info mb-2">{{ icon('info') }} <span><strong>Looking for investment?</strong> Tick the box below and save. Your startup then appears on the <a href="{{ url_for('funding.index') }}">Looking for Funds</a> page, and investors can send you introduction requests, which you accept or decline on your <a href="{{ url_for('dashboard.overview', _anchor='introductions') }}">dashboard</a>.</span></div>
+        <div class="field"><label class="check"><input type="checkbox" name="is_raising" {% if f and f.is_raising %}checked{% endif %}> <strong>We are currently looking for funds</strong></label></div>
         <div class="form-grid">
           <div class="field"><label for="stage">Stage / round</label><select id="stage" name="stage"><option value="">Select</option>{% for s in stages %}<option {% if f and s == f.stage %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
           <div class="field"><label for="total_raised_inr">Total raised (₹)</label><div class="input-prefix"><span>₹</span><input id="total_raised_inr" name="total_raised_inr" type="number" min="0" value="{{ f.total_raised_inr if f else 0 }}"></div></div>

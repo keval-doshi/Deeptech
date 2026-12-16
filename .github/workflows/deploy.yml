@@ -1,0 +1,25 @@
+name: Deploy Deeptech
+# Deploy only after CI has passed on main (lint, tests on SQLite and PostgreSQL,
+# migrations on PostgreSQL), so a failing build never reaches production.
+# A manual run (workflow_dispatch) still deploys immediately.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deeptech-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: [self-hosted, linux, x64, deeptech-production]
+    timeout-minutes: 35
+    steps:
+      - name: Run tested deployment on server
+        run: sudo -n /usr/bin/systemctl start deeptech-deploy.service

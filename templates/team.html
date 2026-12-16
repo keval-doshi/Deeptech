@@ -7,7 +7,7 @@
   <div>
     <span class="crumb">Team</span>
     <h1>Team members</h1>
-    <p>People who can manage {{ startup.name }} on DeeptechIndia.in.</p>
+    <p>People who can manage {{ startup.name }} on {{ site_name }}.</p>
   </div>
 </div>
 
@@ -49,7 +49,7 @@
       <div class="card-body">
         <form data-invite-form novalidate>
           <div class="form-grid">
-            <div class="field"><label for="invite-email" class="required">Email</label><input id="invite-email" name="email" type="email" required placeholder="cofounder@yourstartup.in" autocomplete="off"></div>
+            <div class="field"><label for="invite-email" class="required">Email</label><input id="invite-email" name="email" type="email" required maxlength="254" placeholder="cofounder@yourstartup.in" autocomplete="off"></div>
             <div class="field"><label for="invite-role" class="required">Role</label>
               <select id="invite-role" name="role"><option value="editor">Editor: edit profile &amp; reply to investors</option><option value="owner">Owner: everything incl. bids &amp; payments</option></select></div>
           </div>

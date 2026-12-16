@@ -9,7 +9,7 @@ from datetime import timedelta
 
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from extensions import db, limiter
 from models import StartupInvite, StartupMember, User, utcnow
@@ -67,29 +67,70 @@ def accept(token):
     if invite is None or not invite.is_open:
         reason = "expired" if invite and invite.accepted_at is None and invite.revoked_at is None else "invalid"
         return render_template("invite.html", invite=None, reason=reason), 410 if invite else 404
-    problem = None
-    if current_user.is_authenticated:
-        if current_user.email.lower() != invite.email.lower():
-            problem = f"This invitation was sent to {invite.email}, but you're signed in as {current_user.email}."
-        elif current_user.role != ROLE_STARTUP_OWNER:
-            problem = "Invitations are for startup accounts. This email is registered as an investor or admin account."
-        elif current_user.primary_startup and current_user.primary_startup.id != invite.startup_id:
-            problem = f"Your account already manages {current_user.primary_startup.name}. Each account can manage one startup."
-        elif current_user.can_manage(invite.startup):
-            problem = "You're already on this team."
+    problem = _acceptance_problem(invite, current_user) if current_user.is_authenticated else None
     if request.method == "POST" and current_user.is_authenticated and not problem:
-        db.session.add(StartupMember(startup_id=invite.startup_id, user_id=current_user.id, role=invite.role))
-        invite.accepted_at = utcnow()
         if not current_user.is_verified:
             current_user.email_verified_at = utcnow()  # they followed a link sent to this address
-        if invite.invited_by_id:
-            notify(invite.invited_by_id, f"{current_user.name} joined {invite.startup.name}",
-                   f"They joined as {invite.role}.", "/dashboard/team", "team")
-        audit("team.invite_accepted", "startup", invite.startup_id, actor=current_user, role=invite.role)
-        db.session.commit()
-        flash(f"Welcome to the {invite.startup.name} team!", "success")
-        return redirect(url_for("dashboard.overview"))
+        return _join(invite)
     return render_template("invite.html", invite=invite, problem=problem, token=token)
+
+
+def _acceptance_problem(invite, user):
+    if user.email.lower() != invite.email.lower():
+        return f"This invitation was sent to {invite.email}, but you're signed in as {user.email}."
+    if user.role != ROLE_STARTUP_OWNER:
+        return "Invitations are for startup accounts. This email is registered as an investor or admin account."
+    if user.primary_startup and user.primary_startup.id != invite.startup_id:
+        return f"Your account already manages {user.primary_startup.name}. Each account can manage one startup."
+    if user.can_manage(invite.startup):
+        return "You're already on this team."
+    return None
+
+
+def _join(invite):
+    db.session.add(StartupMember(startup_id=invite.startup_id, user_id=current_user.id, role=invite.role))
+    invite.accepted_at = utcnow()
+    if invite.invited_by_id:
+        notify(invite.invited_by_id, f"{current_user.name} joined {invite.startup.name}",
+               f"They joined as {invite.role}.", "/dashboard/team", "team")
+    audit("team.invite_accepted", "startup", invite.startup_id, actor=current_user, role=invite.role)
+    db.session.commit()
+    flash(f"Welcome to the {invite.startup.name} team!", "success")
+    return redirect(url_for("dashboard.overview"))
+
+
+@bp.route("/dashboard/invitations")
+@login_required
+@roles_required(ROLE_STARTUP_OWNER)
+def invitations():
+    """Open invitations addressed to the signed-in account's email.
+
+    Shown only once the email is verified: anyone can register with an
+    unverified address, and must not see or take another person's invitation.
+    """
+    invites = []
+    if current_user.is_verified:
+        invites = [i for i in db.session.scalars(
+            select(StartupInvite).where(func.lower(StartupInvite.email) == current_user.email.lower())
+            .order_by(StartupInvite.created_at.desc())) if i.is_open]
+    return render_template("invitations.html", invites=[(i, _acceptance_problem(i, current_user)) for i in invites],
+                           active="invitations", startup=current_user.primary_startup)
+
+
+@bp.post("/dashboard/invitations/<int:invite_id>/accept")
+@login_required
+@roles_required(ROLE_STARTUP_OWNER)
+@limiter.limit("30 per hour")
+def accept_by_id(invite_id):
+    invite = db.session.get(StartupInvite, invite_id)
+    if (invite is None or not invite.is_open or not current_user.is_verified
+            or invite.email.lower() != current_user.email.lower()):
+        abort(404)
+    problem = _acceptance_problem(invite, current_user)
+    if problem:
+        flash(problem, "error")
+        return redirect(url_for("team.invitations"))
+    return _join(invite)
 
 
 # ---- API --------------------------------------------------------------------
@@ -130,13 +171,16 @@ def api_invite():
     db.session.flush()
     link = url_for("team.accept", token=token, _external=True)
     if existing is not None:
+        # Link to the invitations page, never the token: notifications are
+        # stored in plain text and the token alone grants access.
         notify(existing.id, f"You're invited to join {startup.name}", f"{current_user.name} invited you as {data['role']}.",
-               url_for("team.accept", token=token), "team")
+               url_for("team.invitations"), "team")
     audit("team.invited", "startup", startup.id, actor=current_user, role=data["role"], email_domain=email.split("@")[-1])
     db.session.commit()
-    sent = send_email(email, f"Join {startup.name} on DeeptechIndia.in",
-                      f"{current_user.name} invited you to help manage {startup.name} on DeeptechIndia.in as {data['role']}.\n\n"
-                      f"Accept the invitation (valid for {INVITE_DAYS} days):\n{link}\n\n— DeeptechIndia.in")
+    site = current_app.config["SITE_NAME"]
+    sent = send_email(email, f"Join {startup.name} on {site}",
+                      f"{current_user.name} invited you to help manage {startup.name} on {site} as {data['role']}.\n\n"
+                      f"Accept the invitation (valid for {INVITE_DAYS} days):\n{link}\n\n— {site}")
     payload = {"ok": True, "invite": invite.to_dict(), "emailed": sent}
     if not sent and current_app.debug:
         payload["dev_link"] = link  # development convenience when SMTP isn't configured

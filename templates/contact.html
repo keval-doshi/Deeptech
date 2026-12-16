@@ -8,8 +8,8 @@
 </div></section>
 <div class="container section-sm">
   <div class="contact-grid">
-    <div class="card"><h2>Support</h2><p class="text-muted">Listings, accounts, payments and refunds.</p><p><a href="mailto:{{ support_email }}">{{ support_email }}</a></p></div>
-    <div class="card"><h2>Grievance Officer</h2><p class="text-muted">Complaints about content or how we handle your personal data.</p><p>{{ grievance_name }}<br><a href="mailto:{{ grievance_email }}">{{ grievance_email }}</a></p></div>
+    <div class="card"><h2>Support</h2><p class="text-muted">Listings, accounts and payments.</p><p><a href="mailto:{{ support_email }}">{{ support_email }}</a></p></div>
+    <div class="card"><h2>Grievance Officer</h2><p class="text-muted">Complaints about content or how we handle your personal data.</p><p>{% if grievance_name %}{{ grievance_name }}<br>{% endif %}<a href="mailto:{{ grievance_email }}">{{ grievance_email }}</a></p></div>
     <div class="card"><h2>Registered office</h2><p class="text-muted">{{ entity }}</p><p>{{ address }}</p></div>
   </div>
 </div>

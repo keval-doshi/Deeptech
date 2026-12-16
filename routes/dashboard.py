@@ -4,11 +4,13 @@ from datetime import date, timedelta
 import json
 
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
-from flask_login import current_user, login_required, logout_user
-from sqlalchemy import func, select
+from flask_login import current_user, login_required, login_user, logout_user
+from sqlalchemy import func, or_, select
 
 from extensions import db, limiter
-from models import Category, IntroductionRequest, Notification, Payment, StartupView, utcnow
+from models import (Category, InvestorProfile, IntroductionRequest, Notification, Payment, Startup, StartupView,
+                    User, utcnow)
+from models.startup import SavedStartup
 from models.funding import FUNDING_STAGES
 from models.startup import TEAM_SIZES
 from services import account_service, bidding_service
@@ -66,15 +68,22 @@ def overview():
     startup, redirect_response = _dashboard_startup()
     if redirect_response:
         return redirect_response
-    position, amount = bidding_service.current_position(startup.id)
+    position, _ = bidding_service.current_position(startup.id)
+    total = bidding_service.current_total(startup.id)
+    # Pending requests from deactivated or deleted investor accounts are hidden;
+    # answered ones stay as the record of the introduction.
     intros = db.session.scalars(
-        select(IntroductionRequest).where(IntroductionRequest.startup_id == startup.id)
+        select(IntroductionRequest)
+        .join(InvestorProfile, InvestorProfile.id == IntroductionRequest.investor_id)
+        .join(User, User.id == InvestorProfile.user_id)
+        .where(IntroductionRequest.startup_id == startup.id,
+               or_(IntroductionRequest.status != "pending", User.active.is_(True)))
         .order_by(IntroductionRequest.created_at.desc()).limit(10)).all()
     notifications = db.session.scalars(
         select(Notification).where(Notification.user_id == current_user.id)
         .order_by(Notification.created_at.desc()).limit(6)).all()
     return render_template("dashboard.html", startup=startup, position=position,
-                           current_bid=amount // 100 if amount else None, stats=view_stats(startup.id),
+                           current_bid=total // 100 or None, stats=view_stats(startup.id),
                            completeness=completeness(startup), intros=intros, notifications=notifications,
                            active="dashboard")
 
@@ -88,6 +97,20 @@ def company_profile():
     categories = db.session.scalars(select(Category).order_by(Category.sort_order)).all()
     return render_template("profile_edit.html", startup=startup, categories=categories, team_sizes=TEAM_SIZES,
                            stages=FUNDING_STAGES, completeness=completeness(startup), active="profile")
+
+
+@bp.route("/saved")
+@login_required
+def saved():
+    """Startups this founder saved or followed while browsing the directory."""
+    startup, redirect_response = _dashboard_startup()
+    if redirect_response:
+        return redirect_response
+    rows = db.session.scalars(
+        select(Startup).join(SavedStartup, SavedStartup.startup_id == Startup.id)
+        .where(SavedStartup.user_id == current_user.id, Startup.status == "published")
+        .order_by(SavedStartup.id.desc())).all()
+    return render_template("saved.html", startup=startup, saved_startups=rows, active="saved")
 
 
 @bp.route("/payments")
@@ -115,7 +138,7 @@ def settings():
         action = request.form.get("action")
         if action == "profile":
             try:
-                data = Validator(request.form).text("name", "Full name", min_len=2, max_len=120).check()
+                data = Validator(request.form).text("name", "Full name", min_len=2, max_len=80).check()
             except ValidationError as exc:
                 errors = exc.errors
             else:
@@ -132,10 +155,15 @@ def settings():
                 except ValidationError as exc:
                     errors = exc.errors
                 else:
-                    current_user.set_password(data["password"])
-                    audit("user.password_changed", "user", current_user.id, actor=current_user)
+                    user = current_user._get_current_object()
+                    user.set_password(data["password"])
+                    audit("user.password_changed", "user", user.id, actor=user)
                     db.session.commit()
-                    flash("Password changed.", "success")
+                    # The new password signs out every other device; re-issue
+                    # this device's session (and remember cookie, if it had one).
+                    remember_cookie = current_app.config.get("REMEMBER_COOKIE_NAME", "remember_token")
+                    login_user(user, remember=remember_cookie in request.cookies)
+                    flash("Password changed. You've been signed out on your other devices.", "success")
                     return redirect(url_for("dashboard.settings"))
     return render_template("settings.html", errors=errors, active="settings",
                            startup=current_user.primary_startup), (400 if errors else 200)

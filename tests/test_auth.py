@@ -46,6 +46,26 @@ def test_register_rejects_weak_password_and_duplicate_email(client, world):
     assert dup.status_code == 400
 
 
+def test_register_limits_name_and_email_length(client, world):
+    def register(name, email):
+        return client.post("/register", data={"role": "startup_owner", "name": name, "email": email,
+                                              "password": "Sup3r-secret!", "confirm_password": "Sup3r-secret!",
+                                              "terms": "1"})
+    page = client.get("/register").get_data(as_text=True)
+    assert 'maxlength="80"' in page and 'maxlength="254"' in page
+    assert register("N" * 81, "long-name@x.in").status_code == 400 and _user("long-name@x.in") is None
+    long_email = "a" * 64 + "@" + "b" * 185 + ".in"  # 255 characters
+    assert register("Pat", long_email).status_code == 400 and _user(long_email) is None
+    assert register("N" * 80, "max-name@x.in").status_code == 302
+
+
+def test_settings_rejects_name_over_80_characters(app, world):
+    owner = login(app, world.owner_a)
+    assert owner.post("/dashboard/settings", data={"action": "profile", "name": "N" * 81}).status_code == 400
+    db.session.expire_all()
+    assert db.session.get(User, world.owner_a.id).name != "N" * 81
+
+
 def test_login_failure_is_generic(client, world):
     wrong = client.post("/login", data={"email": world.owner_a.email, "password": "nope"})
     missing = client.post("/login", data={"email": "ghost@example.com", "password": "nope"})
@@ -126,3 +146,59 @@ def test_logout_requires_post(app, world):
     client = login(app, world.owner_a)
     assert client.get("/logout").status_code == 405
     assert client.post("/logout").status_code == 302
+
+
+def _remember_only_client(app, user):
+    """A client holding just the remember cookie, as a browser does after a restart."""
+    signed_in = app.test_client()
+    assert signed_in.post("/login", data={"email": user.email, "password": PASSWORD, "remember": "on"}).status_code == 302
+    cookie = signed_in.get_cookie(app.config.get("REMEMBER_COOKIE_NAME", "remember_token"))
+    assert cookie is not None
+    fresh = app.test_client()
+    fresh.set_cookie(cookie.key, cookie.value)
+    assert fresh.get("/dashboard").status_code == 200  # the cookie alone signs in
+    return fresh
+
+
+def test_password_reset_signs_out_every_session(app, world):
+    """BUG-02: sessions and remember cookies issued before a reset stop working."""
+    user = world.owner_a
+    other_device = login(app, user)
+    remembered = _remember_only_client(app, user)
+    token = URLSafeTimedSerializer(app.config["SECRET_KEY"], salt=RESET_SALT).dumps(
+        {"uid": user.id, "pf": password_fingerprint(user)})
+    assert app.test_client().post(f"/reset-password/{token}", data={
+        "password": "Brand-new-pass1", "confirm_password": "Brand-new-pass1"}).status_code == 302
+    for client in (other_device, remembered):
+        response = client.get("/dashboard")
+        assert response.status_code == 302 and "/login" in response.headers["Location"]
+
+
+def test_password_change_keeps_this_device_and_signs_out_others(app, world):
+    """BUG-02: changing the password keeps the current device signed in only."""
+    user = world.owner_a
+    this_device = app.test_client()
+    this_device.post("/login", data={"email": user.email, "password": PASSWORD, "remember": "on"})
+    other_device = login(app, user)
+    remembered = _remember_only_client(app, user)
+    response = this_device.post("/dashboard/settings", data={
+        "action": "password", "current_password": PASSWORD,
+        "password": "Brand-new-pass1", "confirm_password": "Brand-new-pass1"})
+    assert response.status_code == 302
+    assert this_device.get("/dashboard").status_code == 200
+    for client in (other_device, remembered):
+        response = client.get("/dashboard")
+        assert response.status_code == 302 and "/login" in response.headers["Location"]
+    # This device's re-issued remember cookie still works on its own.
+    cookie = this_device.get_cookie(app.config.get("REMEMBER_COOKIE_NAME", "remember_token"))
+    restarted = app.test_client()
+    restarted.set_cookie(cookie.key, cookie.value)
+    assert restarted.get("/dashboard").status_code == 200
+
+
+def test_legacy_numeric_session_id_is_rejected(app, world):
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["_user_id"] = str(world.owner_a.id)
+        session["_fresh"] = True
+    assert client.get("/dashboard").status_code == 302

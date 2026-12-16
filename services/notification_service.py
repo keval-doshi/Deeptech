@@ -2,6 +2,7 @@ import html
 import logging
 import re
 import smtplib
+import time
 from email.message import EmailMessage
 
 from flask import current_app
@@ -33,6 +34,12 @@ def notify_admins(title, body="", link=None, kind="alert"):
         notify(user_id, title, body, link, kind)
 
 
+def email_admins(subject, body):
+    """Email every active admin (rare, important events such as refund requests)."""
+    emails = db.session.scalars(db.select(User.email).where(User.role == "admin", User.active.is_(True))).all()
+    return sum(1 for email in emails if send_email(email, subject, body))
+
+
 def _email_html(subject, body):
     """HTML version of a plain-text email: escaped paragraphs with clickable links."""
     def paragraph(text):
@@ -45,7 +52,7 @@ def _email_html(subject, body):
         '<!doctype html><html lang="en-IN"><body style="margin:0;padding:24px 12px;background:#f4f4f2">'
         '<div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e6e6e3;border-radius:12px;'
         'padding:28px 24px;font:16px/1.6 Arial,Helvetica,sans-serif;color:#1c1c1c">'
-        '<p style="margin:0 0 20px;font-weight:700;font-size:18px;color:#0b0b0b">DeeptechIndia.in</p>'
+        f'<p style="margin:0 0 20px;font-weight:700;font-size:18px;color:#0b0b0b">{html.escape(current_app.config["SITE_NAME"])}</p>'
         f'<h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;color:#0b0b0b">{html.escape(subject)}</h1>'
         f"{paragraphs}</div></body></html>"
     )
@@ -66,14 +73,23 @@ def send_email(to, subject, body):
     message["Subject"] = subject
     message.set_content(body)
     message.add_alternative(_email_html(subject, body), subtype="html")
-    try:
-        with smtplib.SMTP(cfg["MAIL_SERVER"], cfg["MAIL_PORT"], timeout=15) as smtp:
-            if cfg.get("MAIL_USE_TLS"):
-                smtp.starttls()
-            if cfg.get("MAIL_USERNAME"):
-                smtp.login(cfg["MAIL_USERNAME"], cfg["MAIL_PASSWORD"])
-            smtp.send_message(message)
-        return True
-    except (OSError, smtplib.SMTPException):
-        log.exception("Failed to send email to %s", to)
-        return False
+    for attempt in (1, 2):
+        try:
+            with smtplib.SMTP(cfg["MAIL_SERVER"], cfg["MAIL_PORT"], timeout=15) as smtp:
+                if cfg.get("MAIL_USE_TLS"):
+                    smtp.starttls()
+                if cfg.get("MAIL_USERNAME"):
+                    smtp.login(cfg["MAIL_USERNAME"], cfg["MAIL_PASSWORD"])
+                smtp.send_message(message)
+            return True
+        except (smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected) as exc:
+            # Gmail answers "421 Server busy" now and then; one quick retry usually gets through.
+            if attempt == 1:
+                log.warning("Email to %s deferred (%s); retrying once", to, exc)
+                time.sleep(2)
+                continue
+            log.exception("Failed to send email to %s", to)
+        except (OSError, smtplib.SMTPException):
+            log.exception("Failed to send email to %s", to)
+            break
+    return False

@@ -8,6 +8,18 @@
   'use strict';
   const { api, escape, toast, confirm, setLoading, showFieldErrors, clearFieldErrors, validateForm } = window.DTI;
 
+  /* ---- City suggestions: a known city fills in an empty State field ----- */
+  document.querySelectorAll('input[list][data-state-field]').forEach((input) => {
+    const list = document.getElementById(input.getAttribute('list'));
+    const state = document.querySelector(input.dataset.stateField);
+    if (!list || !state) return;
+    input.addEventListener('change', () => {
+      const value = input.value.trim().toLowerCase();
+      const option = [...list.options].find((o) => o.value.toLowerCase() === value);
+      if (option && option.label && !state.value.trim()) state.value = option.label;
+    });
+  });
+
   /* ---- Profile tabs (show/hide sections) ------------------------------ */
   const tabList = document.querySelector('[data-profile-tabs]');
   if (tabList) {
@@ -139,6 +151,15 @@
       btn.disabled = false;
       toast(err.message, 'error');
     }
+  });
+
+  /* ---- Proof document: show the chosen file's name in its dropzone ---------- */
+  document.querySelectorAll('input[type="file"][name="proof_document"]').forEach((input) => {
+    const label = input.closest('.dropzone')?.querySelector('[data-file-name]');
+    if (!label) return;
+    input.addEventListener('change', () => {
+      label.textContent = input.files[0] ? input.files[0].name : 'Choose a file';
+    });
   });
 
   /* ---- List-your-startup: raising toggle + live preview ------------------ */

@@ -41,7 +41,7 @@
 .intro-meter { flex: 1 1 220px; max-width: 320px; gap: 6px; }
 .page-intro h1, .dash-hero h1 { color: #fff; font-size: clamp(1.5rem, 2.4vw, 2rem); margin: 4px 0 4px; letter-spacing: -.015em; display: flex; align-items: center; gap: 8px; }
 .page-intro p, .dash-hero p { color: rgba(232, 232, 228, .76); margin: 0; }
-.page-intro p { font-size: 1rem; }
+.page-intro p { font-size: 1rem; overflow-wrap: anywhere; }
 .page-intro .crumb, .dash-hero .crumb { color: var(--saffron-on-dark); font-size: .84rem; font-weight: 600; margin-bottom: 4px; }
 .page-intro .crumb { display: inline-flex; align-items: center; gap: 8px; }
 .page-intro .crumb::before { content: ""; width: 18px; height: 2px; border-radius: 2px; background: var(--saffron); }
@@ -92,10 +92,10 @@
 
 /* Status pills */
 .status { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 7px; font-size: .78rem; font-weight: 600; text-transform: capitalize; white-space: nowrap; }
-.status-active, .status-paid, .status-accepted, .status-published, .status-processed { background: var(--success-50); color: #0f7a37; }
+.status-active, .status-paid, .status-accepted, .status-published, .status-processed, .status-applied { background: var(--success-50); color: #0f7a37; }
 .status-outbid, .status-failed, .status-rejected, .status-declined, .status-error { background: var(--danger-50); color: #b42328; }
-.status-pending_payment, .status-created, .status-pending, .status-received { background: var(--warning-50); color: #9a5b00; }
-.status-superseded, .status-expired, .status-cancelled, .status-ignored, .status-draft { background: var(--bg-soft); color: var(--muted); }
+.status-pending_payment, .status-created, .status-pending, .status-received, .status-open { background: var(--warning-50); color: #9a5b00; }
+.status-superseded, .status-expired, .status-cancelled, .status-ignored, .status-draft, .status-refunded, .status-closed { background: var(--bg-soft); color: var(--muted); }
 
 /* Review / checkout */
 .review-card { max-width: 640px; }
@@ -212,6 +212,10 @@
 .pr-tag { padding: 6px 16px; border-radius: 999px; background: var(--saffron); color: var(--ink); font-size: .84rem; font-weight: 700; }
 .pr-note { font-size: .82rem; color: var(--subtle); }
 .pr .bid-error { max-width: none; text-align: right; }
+.pr-cell small.pr-pay { color: var(--ink); font-weight: 600; }
+.bid-total { display: block; font-size: .76rem; color: var(--subtle); text-align: right; font-variant-numeric: tabular-nums; }
+.bid-total:empty { display: none; }
+.bid-total b { color: var(--ink); }
 
 /* Bid ladder */
 .ladder { display: flex; flex-direction: column; gap: 12px; }
@@ -256,13 +260,14 @@
   .pr-action { grid-column: 1 / -1; align-items: stretch; }
   .pr-bid { justify-content: stretch; }
   .pr-bid .bid-input { max-width: none; }
-  .pr .bid-error { text-align: left; }
+  .pr .bid-error, .bid-total { text-align: left; }
   .pr.is-mine .pr-action, .pr.is-below .pr-action { display: none; }
 }
 @media (max-width: 960px) {
   .app-shell { grid-template-columns: 1fr; }
   /* The sidebar becomes a single scrolling row of tabs */
-  .sidebar { position: static; height: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: 10px 12px; background: var(--ink); border-right: 0; border-bottom: 1px solid var(--border); gap: 4px; }
+  .sidebar { position: static; height: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: 10px 12px; background: var(--ink); border-right: 0; border-bottom: 1px solid var(--border); gap: 4px; scrollbar-width: none; }
+  .sidebar::-webkit-scrollbar { display: none; }
   .sidebar .side-startup, .sidebar .help-card { display: none; }
   .side-link { white-space: nowrap; padding: 9px 12px; }
   .side-link[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--saffron); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
@@ -292,3 +297,30 @@
   .rules-grid { grid-template-columns: 1fr; }
   .bid-input { width: 100%; }
 }
+
+/* Fundraising call-to-action on the founder dashboard */
+.raise-panel { margin-bottom: 20px; border-left: 4px solid var(--saffron); }
+.raise-panel.is-raising { border-left-color: #12b886; }
+.raise-body { display: flex; gap: 16px; align-items: center; }
+.raise-body h2 { margin: 0 0 4px; font-size: 1.1rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.raise-body p { margin: 0; color: var(--muted); font-size: .92rem; }
+.raise-icon { flex-shrink: 0; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; background: var(--bg-soft); color: var(--saffron); }
+.raise-actions { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+@media (max-width: 720px) {
+  .raise-body { flex-direction: column; align-items: flex-start; }
+  .raise-icon { display: none; }
+  .raise-actions { flex-direction: row; flex-wrap: wrap; width: 100%; }
+}
+.saved-row .row { flex-shrink: 0; }
+
+/* Refund and payment-problem options on the bid result page */
+.pay-help { text-align: left; border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin: 0 0 16px; }
+.pay-help h2 { font-size: 1rem; margin: 0 0 6px; }
+.pay-help summary { cursor: pointer; }
+.pay-help[open] summary { margin-bottom: 8px; }
+.pay-help form { margin-top: 12px; }
+.pay-help textarea { width: 100%; }
+.issue-form { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.issue-form input { flex: 1 1 140px; min-width: 0; padding: 6px 10px; font-size: .85rem; }
+.review-card { min-width: 0; width: 100%; }
+.pay-help input, .pay-help textarea { max-width: 100%; min-width: 0; }

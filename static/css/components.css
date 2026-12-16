@@ -48,6 +48,13 @@ input[type="checkbox"], input[type="radio"] { width: 17px; height: 17px; accent-
 .input-prefix { position: relative; }
 .input-prefix span { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 600; pointer-events: none; }
 .input-prefix input { padding-left: 32px; }
+.password-wrap { position: relative; display: block; }
+.password-wrap input { padding-right: 46px; }
+.password-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; display: grid; place-items: center; background: none; border: 0; border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; }
+.password-toggle:hover { color: var(--ink); }
+.password-toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.password-toggle .icon { width: 18px; height: 18px; }
+input[type="password"]::-ms-reveal { display: none; } /* Edge's own eye would sit next to ours */
 .char-count { font-size: .76rem; color: var(--subtle); text-align: right; }
 .form-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; margin-bottom: 20px; }
 .form-section > h2 { font-size: 1.1rem; display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
@@ -110,7 +117,6 @@ input[type="checkbox"], input[type="radio"] { width: 17px; height: 17px; accent-
 .logo-tile.brand-fill { background: var(--gradient); border: 0; }
 
 /* ---- Startup list, thumbnails and rank badges ------------------------ */
-.startup-list { display: flex; flex-direction: column; gap: 12px; }
 .thumb { position: relative; width: 150px; height: 92px; border-radius: var(--radius); overflow: hidden; background: var(--ink) center/cover no-repeat; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; }
 .rank-badge { position: absolute; top: 8px; left: 8px; min-width: 38px; height: 30px; padding: 0 8px; border-radius: 7px; display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; font-size: .95rem; letter-spacing: -.02em; background: rgba(255, 255, 255, .94); color: var(--ink); box-shadow: 0 4px 12px rgba(10, 10, 10, .22); }
@@ -198,6 +204,13 @@ table.table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .lightbox .icon-btn:hover { background: rgba(255, 255, 255, .1); color: #fff; }
 
 /* ---- Toasts ---------------------------------------------------------- */
+.to-top { position: fixed; right: 20px; bottom: 20px; z-index: 45; width: 46px; height: 46px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: var(--ink); color: #fff; box-shadow: var(--shadow-lg); cursor: pointer; opacity: 0; visibility: hidden; transform: translateY(12px);
+  transition: opacity .2s, transform .2s, visibility .2s; }
+.to-top.show { opacity: 1; visibility: visible; transform: none; }
+.to-top:hover { background: var(--primary-600); }
+.to-top .icon { width: 20px; height: 20px; }
+@media (max-width: 720px) { .to-top { right: 14px; bottom: 14px; width: 42px; height: 42px; } }
 .toast-stack { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 10px; z-index: 300; max-width: min(380px, calc(100vw - 40px)); }
 .toast { display: flex; gap: 10px; align-items: flex-start; background: var(--ink); color: #fff; padding: 13px 15px; border-radius: var(--radius); box-shadow: var(--shadow-lg); font-size: .9rem; animation: pop .2s ease-out; }
 .toast.success { background: #0b5e33; }
@@ -228,7 +241,7 @@ table.table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .founder-card .avatar { width: 56px; height: 56px; font-size: 1.05rem; }
 .founder-card strong { display: block; color: var(--ink); font-size: .93rem; }
 .founder-card small { color: var(--muted); display: block; margin-bottom: 6px; }
-.founder-card .li { color: #0a66c2; }
+.founder-card .li { color: #0a66c2; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; }
 .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
 .product-card { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); display: flex; flex-direction: column; }
 .product-card .img { height: 130px; background: var(--ink) center/cover; }
@@ -310,3 +323,6 @@ table.table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .back-link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .app-main > .back-link, .auth-card > .back-link { margin-bottom: 8px; }
 .breadcrumb a[data-back] { min-height: 40px; color: var(--ink); font-size: .9rem; font-weight: 600; }
+
+.alert-bar > span { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.alert-bar > .icon { flex-shrink: 0; }

@@ -11,7 +11,7 @@
         {{ logo_tile(startup, 'lg') }}
         <div>
           <span class="crumb">Promoted ranking</span>
-          <h1 id="bids-title">{{ startup.name }}{% if startup.is_verified %}<svg class="icon verified" role="img" aria-label="Verified"><use href="{{ url_for('static', filename='images/icons.svg') }}#verified"></use></svg>{% endif %}</h1>
+          <h1 id="bids-title">{{ startup.name }}</h1>
           <p>{{ startup.category.name }} · {{ startup.location }}</p>
         </div>
       </div>
@@ -22,8 +22,8 @@
     </div>
     <div class="dash-stats">
       <div><span>Current rank</span><strong data-current-position>—</strong></div>
-      <div><span>Your bid</span><strong data-current-bid>—</strong></div>
-      <div><span>Ranking ends in</span><strong data-days-left>—</strong></div>
+      <div><span>Your total bid</span><strong data-current-bid>—</strong></div>
+      <div><span>Spot held</span><strong data-held-until>—</strong></div>
       <div><span>Profile views · 30d</span><strong data-views>—</strong></div>
     </div>
   </section>
@@ -40,7 +40,7 @@
 
   <ol class="steps" aria-label="How bidding works">
     <li><b>1</b><span><strong>Pick a spot</strong>See what each position takes</span></li>
-    <li><b>2</b><span><strong>Enter your bid</strong>At or above the minimum</span></li>
+    <li><b>2</b><span><strong>Pay the difference</strong>What you've paid already counts</span></li>
     <li><b>3</b><span><strong>Pay securely</strong>Hosted checkout, no card data here</span></li>
     <li><b>4</b><span><strong>Go live</strong>Rank updates once payment confirms</span></li>
   </ol>
@@ -74,4 +74,8 @@
 </div>
 {% endblock %}
 
-{% block scripts %}<script src="{{ url_for('static', filename='js/bidding.js') }}"></script>{% endblock %}
+{% block scripts %}
+{# "Complete payment" on a held bid opens the checkout from this page too. #}
+{% if payment_provider == 'razorpay' %}<script src="https://checkout.razorpay.com/v1/checkout.js"></script>{% endif %}
+<script src="{{ url_for('static', filename='js/bidding.js') }}"></script>
+{% endblock %}

@@ -6,7 +6,7 @@
 <section class="page-hero">
   <div class="container">
     <h1>List your startup</h1>
-    <p>Free for founders. Our team reviews every listing within two working days before it goes live.</p>
+    <p>Free for founders. Your profile goes live as soon as you submit.</p>
   </div>
 </section>
 
@@ -22,10 +22,11 @@
     <div class="state">{{ icon('info') }}<h3>Admins can't list startups</h3><p>Sign in with a founder account to create a listing.</p></div>
   {% else %}
   {% if not current_user.is_verified %}
-  <div class="flash flash-info mb-2">{{ icon('info') }}<span>You can submit now, but you'll need to verify your email before bidding for promoted positions.</span></div>
+  <div class="flash flash-info mb-2">{{ icon('info') }}<span>We emailed a verification link to <strong>{{ current_user.email }}</strong>. You can submit now. Your listing goes live as soon as you verify your email, and you'll need to verify before bidding for promoted positions.</span>
+    <form method="post" action="{{ url_for('auth.resend_verification') }}" class="ml-auto"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-sm btn-ghost" type="submit">Resend email</button></form></div>
   {% endif %}
   <form data-api-form data-action="{{ url_for('startups.api_create') }}" data-method="POST" data-encoding="multipart"
-        data-then="redirect" data-success="Startup submitted for review!" data-loading-text="Submitting…" enctype="multipart/form-data"
+        data-then="redirect" data-success="Your startup listing is saved!" data-loading-text="Submitting…" enctype="multipart/form-data"
         class="list-form">
     <div>
       <section class="form-section">
@@ -48,7 +49,7 @@
         <div class="form-grid">
           <div class="field"><label for="founded_year" class="required">Founded year</label><input id="founded_year" name="founded_year" type="number" min="1950" max="{{ current_year }}" required></div>
           <div class="field"><label for="team_size" class="required">Team size</label><select id="team_size" name="team_size" required><option value="">Select</option>{% for t in team_sizes %}<option>{{ t }}</option>{% endfor %}</select></div>
-          <div class="field"><label for="city" class="required">City</label><input id="city" name="city" required minlength="2" maxlength="80" autocomplete="address-level2"></div>
+          <div class="field"><label for="city" class="required">City</label><input id="city" name="city" required minlength="2" maxlength="80" autocomplete="address-level2" list="city-options" data-state-field="#state"><span class="hint">Pick a city from the list so your startup shows up on the Startup Map.</span>{% include "_city_options.html" %}</div>
           <div class="field"><label for="state">State</label><input id="state" name="state" maxlength="80" autocomplete="address-level1"></div>
           <div class="field"><label for="website">Website</label><input id="website" name="website" type="url" placeholder="https://"></div>
           <div class="field"><label for="contact_email" class="required">Public contact email</label><input id="contact_email" name="contact_email" type="email" required></div>
@@ -68,7 +69,17 @@
       </section>
 
       <section class="form-section">
-        <h2><span class="step-num">4</span> Funding</h2>
+        <h2><span class="step-num">4</span> Proof of company</h2>
+        <p>Upload one document that shows your company is registered, such as your certificate of incorporation, DPIIT recognition or GST certificate. PDF, PNG, JPG or WebP up to 5 MB. <strong>It stays private</strong>: only your team and DeeptechIndia admins can see it.</p>
+        <div class="field" style="max-width:480px">
+          <label for="proof_document" class="required">Proof document</label>
+          <label class="dropzone mt-1" style="min-height:110px">{{ icon('upload') }}<span data-file-name>Choose a file</span><small>PDF, PNG, JPG or WebP · max 5 MB</small>
+            <input id="proof_document" type="file" name="proof_document" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp" required></label>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <h2><span class="step-num">5</span> Funding</h2>
         <p>Let investors know if you're raising. You can change this any time.</p>
         <div class="field"><label class="check"><input type="checkbox" name="is_raising"> We are currently looking for funds</label></div>
         <div class="form-grid" data-raising-fields hidden>
@@ -80,7 +91,7 @@
 
       <section class="form-section">
         <label class="check"><input type="checkbox" name="confirm_accuracy" required> <span>I confirm I'm authorised to represent this company and that the information is accurate. I agree to the listing guidelines.</span></label>
-        <div class="row mt-2"><button class="btn btn-primary btn-lg" type="submit">Submit for review {{ icon('arrow-right') }}</button><span class="text-muted text-sm">You can add founders, products and gallery images after submitting.</span></div>
+        <div class="row mt-2"><button class="btn btn-primary btn-lg" type="submit">Publish my startup {{ icon('arrow-right') }}</button><span class="text-muted text-sm">You can add founders, products and gallery images after submitting.</span></div>
       </section>
     </div>
 
@@ -98,7 +109,7 @@
       <div class="card mt-2"><div class="card-body text-sm">
         <strong class="text-ink">What happens next?</strong>
         <ol class="text-muted list-compact m-0 mt-1">
-          <li>We review your listing (1–2 days)</li><li>Your profile goes live in the directory</li><li>Add founders, products and photos</li><li>Optionally bid for a promoted position</li>
+          <li>Your profile goes live in the directory straight away</li><li>Add founders, products and photos</li><li>Optionally bid for a promoted position</li>
         </ol>
       </div></div>
     </aside>

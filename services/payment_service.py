@@ -7,6 +7,8 @@ Rules enforced here:
   provider (reconciliation). Browser callbacks never confirm a payment.
 * Webhooks are idempotent (unique provider event id) and payment
   confirmation is idempotent (a paid payment is never processed twice).
+* Bids are cumulative: each confirmed payment is added to the startup's total
+  bid, and that total decides its position.
 """
 import hashlib
 import hmac
@@ -24,7 +26,7 @@ from extensions import db
 from models import Payment, RankingEvent, WebhookEvent, utcnow
 from models.bid import BID_ACTIVE, BID_FAILED, BID_PENDING, BID_SUPERSEDED, Bid
 from models.payment import PAY_CREATED, PAY_FAILED, PAY_PAID
-from services import bidding_service, ranking_service
+from services import bidding_service, ranking_service, refund_service
 from services.audit_service import audit
 from services.bidding_service import BidError
 from services.notification_service import notify_admins, notify_startup
@@ -107,8 +109,9 @@ class RazorpayProvider:
             "order_id": payment.provider_order_id,
             "amount": payment.amount_paise,
             "currency": payment.currency,
-            "name": "DeeptechIndia.in",
-            "description": f"Ranking bid #{payment.bid.target_position} for {startup.name}",
+            "name": current_app.config["SITE_NAME"],
+            "description": (f"Ranking bid #{payment.bid.target_position} for {startup.name}"
+                            + (f" (total ₹{payment.bid.amount_rupees:,})" if payment.bid.is_top_up else "")),
             "prefill": {"name": user.name, "email": user.email},
         }
 
@@ -123,7 +126,12 @@ class RazorpayProvider:
         return _parse_razorpay_style(payload, event_id)
 
     def fetch_order_payment(self, order_id):
-        """Ask Razorpay directly for a captured payment on this order."""
+        """Ask Razorpay directly how this order's payment attempts ended.
+
+        Returns a payment.captured event if any attempt was captured, a
+        payment.failed event if every attempt so far failed (the same thing
+        the webhook would have reported), or None while one is still open.
+        """
         try:
             response = requests.get(f"{self.api_base}/orders/{order_id}/payments",
                                     auth=(self.key_id, self.key_secret), timeout=15)
@@ -131,10 +139,16 @@ class RazorpayProvider:
         except requests.RequestException:
             log.exception("Razorpay reconciliation failed for %s", order_id)
             return None
-        for item in response.json().get("items", []):
+        items = response.json().get("items", [])
+        for item in items:
             if item.get("status") == "captured":
                 return ProviderEvent(f"reconcile:{item['id']}", "payment.captured", order_id, item["id"],
                                      item.get("amount"), item.get("currency"), item.get("method"), None)
+        if items and all(item.get("status") == "failed" for item in items):
+            latest = max(items, key=lambda item: item.get("created_at") or 0)
+            return ProviderEvent(f"reconcile:{latest['id']}", "payment.failed", order_id, latest["id"],
+                                 latest.get("amount"), latest.get("currency"), latest.get("method"),
+                                 latest.get("error_description"))
         return None
 
 
@@ -230,25 +244,28 @@ def create_checkout(user, bid):
         return provider.checkout_options(existing, user, bid.startup)
 
     try:
-        bidding_service.validate_bid(bid.startup, bid.target_position, bid.amount_paise, rules)
+        quote = bidding_service.validate_bid(bid.startup, bid.target_position, bid.charge_paise, rules)
     except BidError:
         bid.status = BID_FAILED
         db.session.add(RankingEvent(startup_id=bid.startup_id, bid_id=bid.id, event_type="bid_invalidated",
                                     detail="Position changed before payment"))
         db.session.commit()
         raise
+    # The owner pays exactly the amount they confirmed. If the startup's total
+    # moved since (a late payment for an older checkout), the new total moves too.
+    bid.amount_paise = quote["new_total"]
     # Release the ranking lock before calling the provider over the network.
     db.session.commit()
 
     receipt = f"DTI{bid.id:06d}{secrets.token_hex(3).upper()}"
-    order_id = provider.create_order(bid.amount_paise, receipt,
+    order_id = provider.create_order(bid.charge_paise, receipt,
                                      {"bid_id": str(bid.id), "startup_id": str(bid.startup_id)})
     payment = Payment(bid_id=bid.id, user_id=user.id, startup_id=bid.startup_id, provider=provider.name,
-                      provider_order_id=order_id, receipt=receipt, amount_paise=bid.amount_paise)
+                      provider_order_id=order_id, receipt=receipt, amount_paise=bid.charge_paise)
     db.session.add(payment)
     db.session.flush()
     audit("payment.checkout_created", "payment", payment.id, actor=user, bid_id=bid.id,
-          order_id=order_id, amount_paise=bid.amount_paise, provider=provider.name)
+          order_id=order_id, amount_paise=bid.charge_paise, total_paise=bid.amount_paise, provider=provider.name)
     db.session.commit()
     return provider.checkout_options(payment, user, bid.startup)
 
@@ -318,7 +335,7 @@ def _find_payment(provider_name, order_id, lock=True):
 
 
 def confirm_payment(provider_name, event):
-    """Mark a payment paid and apply its bid to the ranking (idempotent)."""
+    """Mark a payment paid, add it to the startup's total bid and re-rank (idempotent)."""
     rules = ranking_service.get_rules(lock=True)
     payment = _find_payment(provider_name, event.order_id) if event.order_id else None
     if payment is None:
@@ -332,8 +349,11 @@ def confirm_payment(provider_name, event):
         payment.failure_reason = "Amount mismatch: manual review required"
         audit("payment.amount_mismatch", "payment", payment.id, expected=payment.amount_paise,
               received=event.amount_paise, currency=event.currency)
-        notify_admins("Payment amount mismatch", f"Receipt {payment.receipt} needs manual review.", "/admin#payments")
+        issue = refund_service.open_amount_mismatch(payment, event.amount_paise)
+        notify_admins("Payment amount mismatch", f"Receipt {payment.receipt} needs manual review.", "/admin#refunds")
         db.session.commit()
+        if issue is not None:
+            refund_service.email_admins_about(issue)
         return "amount mismatch"
 
     now = utcnow()
@@ -344,37 +364,52 @@ def confirm_payment(provider_name, event):
     payment.failure_reason = None
 
     bid = payment.bid
-    # A captured payment is honoured even if the owner closed the checkout
-    # window or it expired meanwhile: the money was taken.
+    # Bids are cumulative: the payment is added to whatever the startup has paid
+    # so far. That total is worked out now rather than when the bid was placed,
+    # so a payment that arrives late (the owner closed or abandoned the checkout,
+    # or paid twice) still counts in full and never lowers the startup's bid.
+    current = db.session.scalars(
+        select(Bid).where(Bid.startup_id == bid.startup_id, Bid.status == BID_ACTIVE)
+        .order_by(Bid.amount_paise.desc())
+    ).first()
+    bid.amount_paise = (current.amount_paise if current else 0) + payment.amount_paise
     for previous in db.session.scalars(select(Bid).where(Bid.startup_id == bid.startup_id,
                                                          Bid.status == BID_ACTIVE, Bid.id != bid.id)):
         previous.status = BID_SUPERSEDED
     bid.status = BID_ACTIVE
     bid.paid_at = now
-    bid.expires_at = ranking_service.ranking_expiry(rules, now)
     db.session.flush()
 
     ranking_service.recompute_rankings(rules, now)
     position, _ = bidding_service.current_position(bid.startup_id)
     bid.achieved_position = position
+    paid, total = payment.amount_paise // 100, bid.amount_rupees
     db.session.add(RankingEvent(startup_id=bid.startup_id, bid_id=bid.id, event_type="payment_confirmed",
-                                new_position=position, detail=f"₹{bid.amount_rupees:,} confirmed"))
+                                new_position=position, detail=f"₹{paid:,} confirmed; total bid ₹{total:,}"))
     audit("payment.confirmed", "payment", payment.id, bid_id=bid.id, startup_id=bid.startup_id,
-          amount_paise=payment.amount_paise, provider_payment_id=event.payment_id,
+          amount_paise=payment.amount_paise, total_paise=bid.amount_paise, provider_payment_id=event.payment_id,
           target_position=bid.target_position, achieved_position=position)
 
+    confirmed = (f"Your ₹{paid:,} payment is confirmed" if paid == total
+                 else f"Your ₹{paid:,} payment is confirmed, so your total bid is now ₹{total:,}")
     if position == bid.target_position:
         title = f"Payment received. You're now ranked #{position}"
-        body = f"Your ₹{bid.amount_rupees:,} bid is confirmed for {rules.ranking_period_days} days."
+        body = f"{confirmed}. You keep this spot until another startup outbids you."
+    elif position and position < bid.target_position:
+        title = f"Payment received. You're now ranked #{position}"
+        body = (f"{confirmed}. It placed you above the #{bid.target_position} you aimed for, "
+                "because positions changed while you paid.")
     elif position:
         title = f"Payment received. You're ranked #{position}"
-        body = (f"Another bid for #{bid.target_position} was confirmed moments before yours, "
-                "so your amount placed you one spot lower. You can top up from Manage Bids.")
+        body = (f"{confirmed}. Other bids were confirmed while you paid, so you're at #{position} instead of "
+                f"#{bid.target_position}. To move up you only pay the difference, from Manage Bids. If you'd "
+                f"rather have this payment back, you can request a refund within "
+                f"{refund_service.REFUND_WINDOW_DAYS} days.")
     else:
         title = "Payment received, but positions changed"
-        body = "Your bid no longer places in the paid positions. Our team will contact you."
-        notify_admins("Paid bid did not place", f"Bid {bid.id} paid but unranked; review for refund.",
-                      "/admin#payments")
+        body = (f"{confirmed}, but other bids were confirmed while you paid and it no longer places in the "
+                "paid positions. It still counts towards your total. If you'd rather have it back, you can "
+                f"request a refund within {refund_service.REFUND_WINDOW_DAYS} days.")
     notify_startup(bid.startup_id, title, body, f"/dashboard/bids/result/{bid.id}", "payment")
     db.session.commit()
     return "processed"
@@ -410,6 +445,8 @@ def reconcile(payment):
         return payment.status
     provider = get_provider(payment.provider)
     event = provider.fetch_order_payment(payment.provider_order_id)
-    if event is not None:
+    if event is not None and event.event_type == "payment.failed":
+        fail_payment(provider.name, event)
+    elif event is not None:
         confirm_payment(provider.name, event)
     return db.session.get(Payment, payment.id).status

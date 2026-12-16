@@ -16,6 +16,19 @@
   </div>
 </section>
 
+<div class="mt-3"></div>
+{% if current_user.is_authenticated and current_user.is_startup_owner and current_user.primary_startup %}
+{% set my = current_user.primary_startup %}{% set myf = my.funding %}
+<div class="container"><div class="alert-bar info founder-raise-note">{{ icon('wallet') }}
+  {% if myf and myf.is_raising %}
+  <span><strong>{{ my.name }} is listed here as looking for funds.</strong> Investors can request an introduction from your profile; you'll get a notification and can accept it on your dashboard.</span>
+  <a class="btn btn-sm btn-outline ml-auto" href="{{ url_for('dashboard.company_profile', _anchor='funding') }}">Edit funding details</a>
+  {% else %}
+  <span><strong>Founder? Want investors to find {{ my.name }}?</strong> Mark your startup as looking for funds and it will appear on this page.</span>
+  <a class="btn btn-sm btn-primary ml-auto" href="{{ url_for('dashboard.company_profile', _anchor='funding') }}">I'm looking for funds</a>
+  {% endif %}
+</div></div>
+{% endif %}
 <section class="section-sm" data-listing data-endpoint="{{ url_for('funding.api_list') }}" data-per-page="9" data-view="grid" data-sync-url="true">
   <div class="container">
     <form class="search-panel" data-listing-filters role="search">

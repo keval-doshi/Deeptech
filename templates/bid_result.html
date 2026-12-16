@@ -1,27 +1,44 @@
 {% extends "dashboard_base.html" %}
-{% from "_macros.html" import icon %}
+{% from "_macros.html" import icon, status %}
 {% block title %}Bid status{% endblock %}
 
 {% block app %}
 <div class="card review-card centered" data-bid-result data-bid-id="{{ bid.id }}"
-     data-initial-status="{{ bid.status }}">
+     data-initial-status="{{ bid.status }}" data-has-help="{{ 1 if (issue or refund_ok or report_ok) else 0 }}">
   <div class="card-body">
-    <div data-result-view="pending" {% if bid.status != 'pending_payment' %}hidden{% endif %}>
+    {% set refund = payment and payment.needs_refund %}
+    {% set refunded = payment and payment.status == 'refunded' %}
+    <div data-result-view="refund" {% if not refund %}hidden{% endif %}>
+      <div class="result-icon pending">{{ icon('clock') }}</div>
+      {% if issue and issue.kind == 'amount_mismatch' %}
+      <h1 class="text-xl">Payment under review</h1>
+      <p class="text-muted">The amount we received didn't match your order, so it wasn't added to your ranking. Our team is checking it and will refund you if needed. {{ review_promise }}</p>
+      {% else %}
+      <h1 class="text-xl">Refund requested</h1>
+      <p class="text-muted">This payment no longer counts towards your ranking. Our team will refund it to your original payment method. {{ review_promise }} {{ bank_timeline }}</p>
+      {% endif %}
+    </div>
+    <div data-result-view="refunded" {% if not refunded %}hidden{% endif %}>
+      <div class="result-icon success">{{ icon('check') }}</div>
+      <h1 class="text-xl">Payment refunded</h1>
+      <p class="text-muted">{% if issue and issue.refund_reference %}Refund reference <strong class="mono">{{ issue.refund_reference }}</strong>{% if issue.resolved_at %}, {{ issue.resolved_at|ist }}{% endif %}. {% endif %}{{ bank_timeline }}</p>
+    </div>
+    <div data-result-view="pending" {% if refund or refunded or bid.status != 'pending_payment' %}hidden{% endif %}>
       <div class="result-icon pending"><span class="spinner"></span></div>
       <h1 class="text-xl">Confirming your payment…</h1>
       <p class="text-muted">We're waiting for the payment provider to confirm. This usually takes a few seconds. You can leave this page; we'll notify you.</p>
     </div>
-    <div data-result-view="active" {% if bid.status != 'active' %}hidden{% endif %}>
+    <div data-result-view="active" {% if refund or refunded or not payment or payment.status != 'paid' %}hidden{% endif %}>
       <div class="result-icon success">{{ icon('check') }}</div>
       <h1 class="text-xl">Payment confirmed</h1>
       <p class="text-muted" data-active-text>Your ranking has been updated.</p>
     </div>
-    <div data-result-view="failed" {% if bid.status not in ('failed',) %}hidden{% endif %}>
+    <div data-result-view="failed" {% if refund or refunded or bid.status not in ('failed',) %}hidden{% endif %}>
       <div class="result-icon failed">{{ icon('x') }}</div>
       <h1 class="text-xl">Payment failed</h1>
-      <p class="text-muted">Your ranking did not change and you were not charged. You can try again.</p>
+      <p class="text-muted">Your ranking did not change and no money was taken. If your bank shows a debit, it's normally returned automatically within 5–7 working days. You can try again from Manage Bids.</p>
     </div>
-    <div data-result-view="closed" {% if bid.status not in ('cancelled', 'expired', 'superseded') %}hidden{% endif %}>
+    <div data-result-view="closed" {% if refund or refunded or (payment and payment.status == 'paid') or bid.status not in ('cancelled', 'expired', 'superseded', 'refunded') %}hidden{% endif %}>
       <div class="result-icon pending">{{ icon('clock') }}</div>
       <h1 class="text-xl">Bid not completed</h1>
       <p class="text-muted">This bid was {{ bid.status }}. Your ranking did not change.</p>
@@ -30,9 +47,48 @@
     <div class="review-lines">
       <div><span>Receipt</span><strong class="mono" data-receipt>{{ bid.latest_payment.receipt if bid.latest_payment else '—' }}</strong></div>
       <div><span>Target position</span><strong>#{{ bid.target_position }}</strong></div>
-      <div><span>Amount</span><strong>{{ bid.amount_rupees|inr }}</strong></div>
+      <div><span>{{ 'Payment' if bid.is_top_up else 'Amount' }}</span><strong>{{ bid.charge_rupees|inr }}</strong></div>
+      {% if bid.is_top_up and bid.status in ('active', 'pending_payment', 'superseded') and not refund and not refunded %}<div><span>Total bid after this payment</span><strong>{{ bid.amount_rupees|inr }}</strong></div>{% endif %}
       <div><span>Status</span><strong data-status-text>{{ bid.status.replace('_', ' ') }}</strong></div>
     </div>
+
+    {% if issue and issue.kind == 'failed_debit' %}
+    <div class="pay-help" data-pay-help>
+      <h2>Your report</h2>
+      <p class="text-muted text-sm">Reported {{ issue.created_at|ist }} with Razorpay payment ID <span class="mono">{{ issue.provider_payment_id }}</span>.</p>
+      {% if issue.status == 'open' %}<p>{{ status('pending', 'under review') }} {{ review_promise }}</p>
+      {% elif issue.status == 'applied' %}<p>{{ status('paid', 'payment applied') }} Razorpay confirmed it, so it now counts towards your ranking.</p>
+      {% elif issue.status == 'refunded' %}<p>{{ status('paid', 'refunded') }} Reference <span class="mono">{{ issue.refund_reference }}</span>. {{ bank_timeline }}</p>
+      {% else %}<p>{{ status('closed', 'closed') }} {{ issue.resolution_note }}</p>{% endif %}
+    </div>
+    {% elif refund_ok %}
+    <div class="pay-help" data-pay-help>
+      <h2>Didn't get the position you paid for?</h2>
+      <p class="text-muted text-sm">You can keep this payment: it counts towards your total bid, and to move up you only pay the difference. Or you can ask for it back until {{ refund_deadline|ist('%d %b %Y') }}.</p>
+      <form method="post" action="{{ url_for('bidding.request_refund', payment_id=payment.id) }}"
+            data-confirm="Your total bid drops from {{ total_before|paise }} to {{ total_after|paise }} straight away, and your position may change. This can't be undone. {{ review_promise }}"
+            data-confirm-title="Request a refund of {{ payment.amount_paise|paise }}?" data-confirm-text="Request refund" data-danger>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="refund-reason">Reason (optional)</label><textarea id="refund-reason" name="reason" rows="2" maxlength="1000"></textarea></div>
+        <div class="row row-wrap">
+          <a class="btn btn-primary" href="{{ url_for('bidding.manage') }}">Keep it in my total</a>
+          <button class="btn btn-ghost" type="submit">Request a refund</button>
+        </div>
+      </form>
+    </div>
+    {% elif report_ok %}
+    <details class="pay-help" data-pay-help>
+      <summary><strong>Money taken from your bank anyway?</strong></summary>
+      <p class="text-muted text-sm">Banks usually return a debit for a failed payment by themselves within 5–7 working days. If it's still missing, tell us and we'll check with Razorpay. {{ review_promise }}</p>
+      <form method="post" action="{{ url_for('bidding.report_debit', payment_id=payment.id) }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="pay-id" class="required">Razorpay payment ID</label><input id="pay-id" name="provider_payment_id" required maxlength="64" placeholder="pay_…" autocomplete="off"><span class="hint">In your bank SMS or Razorpay's email. It starts with pay_</span></div>
+        <div class="field"><label for="pay-shot">Screenshot of the debit (optional)</label><input id="pay-shot" name="screenshot" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"></div>
+        <div class="field"><label for="pay-note">Anything else? (optional)</label><textarea id="pay-note" name="note" rows="2" maxlength="1000"></textarea></div>
+        <button class="btn btn-primary" type="submit">Report it</button>
+      </form>
+    </details>
+    {% endif %}
     <div class="row row-wrap justify-center">
       <a class="btn btn-primary" href="{{ url_for('bidding.manage') }}">Back to Manage Bids</a>
       <a class="btn btn-ghost" href="{{ url_for('bidding.history') }}">Bid history</a>

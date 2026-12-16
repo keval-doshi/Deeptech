@@ -15,7 +15,7 @@
     {% else %}
       <p class="eyebrow">For investors</p>
       <h1>Investors backing Indian deep tech</h1>
-      <p>Funds, angel networks and accelerators active on DeeptechIndia.in. Join to save startups and request warm introductions.</p>
+      <p>Funds, angel networks and accelerators active on {{ site_name }}. Join to save startups and request warm introductions.</p>
       <div class="row mt-2 row-wrap">
         {% if not current_user.is_authenticated %}<a class="btn btn-primary" href="{{ url_for('auth.register', role='investor') }}">Join as investor {{ icon('arrow-right') }}</a>{% endif %}
         <a class="btn btn-ghost" href="{{ url_for('funding.index') }}">See startups raising now</a>
@@ -24,6 +24,19 @@
   </div>
 </section>
 
+<div class="mt-3"></div>
+{% if current_user.is_authenticated and current_user.is_startup_owner and current_user.primary_startup %}
+{% set my = current_user.primary_startup %}{% set myf = my.funding %}
+<div class="container"><div class="alert-bar info founder-raise-note">{{ icon('wallet') }}
+  {% if myf and myf.is_raising %}
+  <span><strong>{{ my.name }} is listed here as looking for funds.</strong> Investors can request an introduction from your profile; you'll get a notification and can accept it on your dashboard.</span>
+  <a class="btn btn-sm btn-outline ml-auto" href="{{ url_for('dashboard.company_profile', _anchor='funding') }}">Edit funding details</a>
+  {% else %}
+  <span><strong>Founder? Want investors to find {{ my.name }}?</strong> Mark your startup as looking for funds and it will appear on this page.</span>
+  <a class="btn btn-sm btn-primary ml-auto" href="{{ url_for('dashboard.company_profile', _anchor='funding') }}">I'm looking for funds</a>
+  {% endif %}
+</div></div>
+{% endif %}
 <div class="container section-sm">
 {% if profile %}
   <div data-investor-workspace>

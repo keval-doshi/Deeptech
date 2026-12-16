@@ -1,9 +1,13 @@
+from datetime import timedelta
+
 from extensions import db
 from models.base import TimestampMixin, utcnow
 from models.funding import format_inr_short
 
 INVESTOR_TYPES = ("VC", "Angel", "Angel Network", "Corporate VC", "Family Office", "Accelerator", "Government")
 INTRO_STATUSES = ("pending", "accepted", "declined")
+# After a startup declines, the investor may ask again once this many days have passed.
+REREQUEST_AFTER_DAYS = 90
 
 investor_categories = db.Table(
     "investor_categories",
@@ -78,6 +82,17 @@ class IntroductionRequest(db.Model):
 
     investor = db.relationship("InvestorProfile")
     startup = db.relationship("Startup")
+
+    @property
+    def ask_again_from(self):
+        """When a declined request may be sent again (None unless declined)."""
+        if self.status != "declined" or self.responded_at is None:
+            return None
+        return self.responded_at + timedelta(days=REREQUEST_AFTER_DAYS)
+
+    @property
+    def can_ask_again(self):
+        return self.ask_again_from is not None and self.ask_again_from <= utcnow()
 
     def to_dict(self, for_startup=False):
         data = {

@@ -11,7 +11,7 @@
       <div>
         <span class="crumb">Dashboard</span>
         <h1 id="dash-title">Welcome back, {{ current_user.name.split()[0] }}</h1>
-        <p>Here's how {{ startup.name }} is doing on DeeptechIndia.in.</p>
+        <p>Here's how {{ startup.name }} is doing on {{ site_name }}.</p>
       </div>
     </div>
     <div class="dash-hero-actions">
@@ -22,17 +22,41 @@
   </div>
   <div class="dash-stats">
     <div><span>Promoted rank</span><strong>{% if position %}<span class="hs-crown {{ 'c' ~ position if position <= 3 }}">{{ icon('crown') }}</span>#{{ position }}{% else %}<span class="hs-dim">Unranked</span>{% endif %}</strong></div>
-    <div><span>Current bid</span><strong>{{ current_bid|inr if current_bid else '—' }}</strong></div>
+    <div><span>Total bid</span><strong>{{ current_bid|inr if current_bid else '—' }}</strong></div>
     <div><span>Profile views · 30d</span><strong>{{ "{:,}".format(stats.views) }}<small class="{{ 'up' if stats.change_pct >= 0 else 'down' }}">{{ '▲' if stats.change_pct >= 0 else '▼' }} {{ stats.change_pct|abs }}%</small></strong></div>
     <div><span>Pending introductions</span><strong>{{ pending_intros }}</strong></div>
   </div>
 </section>
 
-{% if startup.status == 'pending' %}
-<div class="alert-bar info">{{ icon('clock') }} <span>Your listing is <strong>under review</strong>. You can keep editing your profile while we take a look.</span></div>
-{% elif startup.status == 'rejected' %}
-<div class="alert-bar danger">{{ icon('alert') }} <span class="flex-grow">Your listing needs changes: {{ startup.rejection_reason }}</span><a class="btn btn-sm btn-ghost" href="{{ url_for('dashboard.company_profile') }}">Update profile</a></div>
+{% if startup.status == 'pending' and not current_user.is_verified %}
+<div class="alert-bar warning">{{ icon('mail') }} <span>Your listing goes live as soon as you verify <strong>{{ current_user.email }}</strong>. Use the link we emailed you.</span></div>
+{% elif startup.status != 'published' %}
+<div class="alert-bar warning">{{ icon('alert') }} <span>Your listing is <strong>not public</strong> right now, so it doesn't appear in the directory or the paid ranking. Contact support for details.</span></div>
 {% endif %}
+
+{% set f = startup.funding %}
+<section class="panel raise-panel {{ 'is-raising' if f and f.is_raising }}" id="fundraising" aria-labelledby="raise-title">
+  <div class="raise-body">
+    <span class="raise-icon">{{ icon('wallet', 'icon-lg') }}</span>
+    <div class="flex-fill">
+      {% if f and f.is_raising %}
+      <h2 id="raise-title">You're looking for funds <span class="badge badge-success">{{ icon('check', 'icon-sm') }} Live</span></h2>
+      <p>{{ startup.name }} is on the <a href="{{ url_for('funding.index') }}">Looking for Funds</a> page{% if f.stage %} as a <strong>{{ f.stage }}</strong> round{% endif %}{% if f.raising_target_inr %}, raising <strong>{{ f.raising_target_inr|inr_short }}</strong>{% endif %}. Investors can now send you introduction requests, which appear below.</p>
+      {% else %}
+      <h2 id="raise-title">Looking for investment?</h2>
+      <p>Tell investors you're raising. Your startup will appear on the <strong>Looking for Funds</strong> page with a “Looking for Funds” badge, and investors can request an introduction. You accept or decline each request here.</p>
+      {% endif %}
+    </div>
+    <div class="raise-actions">
+      {% if f and f.is_raising %}
+      <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.company_profile', _anchor='funding') }}">{{ icon('edit', 'icon-sm') }} Edit funding details</a>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('investors.workspace') }}">Browse investors</a>
+      {% else %}
+      <a class="btn btn-primary" href="{{ url_for('dashboard.company_profile', _anchor='funding') }}">{{ icon('wallet', 'icon-sm') }} I'm looking for funds</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
 
 <div class="bids-layout">
   <div class="stack gap-lg">
@@ -63,12 +87,12 @@
             <button class="btn btn-sm btn-ghost" type="button" data-intro-respond="declined">Decline</button>
           </div>
           {% elif intro.status == 'accepted' %}
-          <span class="meta">{{ icon('mail') }} <a href="mailto:{{ intro.investor.user.email }}">{{ intro.investor.user.email }}</a></span>
+          {% if intro.investor.user.is_active %}<span class="meta">{{ icon('mail') }} <a href="mailto:{{ intro.investor.user.email }}">{{ intro.investor.user.email }}</a></span>{% else %}<span class="meta text-muted">This investor's account is closed.</span>{% endif %}
           {% endif %}
         </div>
       </div>
       {% else %}
-      <div class="empty-mini">{{ icon('send') }}<div><strong>No requests yet</strong><span>Mark your startup as raising to appear on the Looking for Funds page.</span></div></div>
+      <div class="empty-mini">{{ icon('send') }}<div><strong>No requests yet</strong><span>{% if f and f.is_raising %}Investors who want to talk to you will show up here.{% else %}<a href="{{ url_for('dashboard.company_profile', _anchor='funding') }}">Mark your startup as looking for funds</a> so investors can find you and request an introduction.{% endif %}</span></div></div>
       {% endfor %}
     </section>
   </div>

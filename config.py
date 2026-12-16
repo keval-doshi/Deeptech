@@ -16,19 +16,23 @@ def _bool(name, default=False):
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
-def _database_url():
-    url = os.environ.get("DATABASE_URL", "")
+def _normalise_db_url(url):
     # Some hosts still hand out the legacy "postgres://" scheme. Name the installed
     # driver too: SQLAlchemy's default for plain "postgresql://" is not psycopg2.
     for scheme in ("postgres://", "postgresql://"):
         if url.startswith(scheme):
             url = url.replace(scheme, "postgresql+psycopg2://", 1)
+    return url
+
+
+def _database_url():
+    url = _normalise_db_url(os.environ.get("DATABASE_URL", ""))
     return url or "sqlite:///" + os.path.join(BASE_DIR, "instance", "deeptechindia.db")
 
 
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-insecure-key-change-me")
-    SITE_NAME = "DeeptechIndia.in"
+    SITE_NAME = os.environ.get("SITE_NAME", "DeeptechIndia.org")
     SITE_URL = os.environ.get("SITE_URL", "http://127.0.0.1:5000")
 
     # Database
@@ -55,6 +59,10 @@ class Config:
     MAX_IMAGE_BYTES = 5 * 1024 * 1024  # single image
     UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")
     ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
+    # Proof-of-company documents are private: kept outside /static and only
+    # served to admins and the startup's own team.
+    PROOF_FOLDER = os.path.join(BASE_DIR, "instance", "proofs")
+    MAX_DOCUMENT_BYTES = 5 * 1024 * 1024
 
     # Rate limiting (use Redis in production: redis://host:6379/0)
     RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
@@ -67,7 +75,7 @@ class Config:
     MAIL_USE_TLS = _bool("MAIL_USE_TLS", True)
     MAIL_USERNAME = os.environ.get("MAIL_USERNAME", "")
     MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD", "")
-    MAIL_DEFAULT_SENDER = os.environ.get("MAIL_DEFAULT_SENDER", "DeeptechIndia <no-reply@deeptechindia.in>")
+    MAIL_DEFAULT_SENDER = os.environ.get("MAIL_DEFAULT_SENDER", "DeeptechIndia <no-reply@deeptechindia.org>")
 
     # Payments: "mock" (local sandbox simulator) or "razorpay"
     PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "mock")
@@ -80,10 +88,11 @@ class Config:
     SENTRY_DSN = os.environ.get("SENTRY_DSN", "")
 
     # Business details shown on the legal and contact pages
-    SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "support@deeptechindia.in")
-    LEGAL_ENTITY_NAME = os.environ.get("LEGAL_ENTITY_NAME", "")
-    LEGAL_ADDRESS = os.environ.get("LEGAL_ADDRESS", "")
-    LEGAL_JURISDICTION = os.environ.get("LEGAL_JURISDICTION", "")
+    SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "support@deeptechindia.org")
+    LEGAL_ENTITY_NAME = os.environ.get("LEGAL_ENTITY_NAME", "Diginix Technologies India Private Limited")
+    LEGAL_GSTIN = os.environ.get("LEGAL_GSTIN", "08AAECD3578R1ZV")  # for GST invoices; not shown on the site
+    LEGAL_ADDRESS = os.environ.get("LEGAL_ADDRESS", "B 53, Budh Vihar, Alwar, Rajasthan 301001, India")
+    LEGAL_JURISDICTION = os.environ.get("LEGAL_JURISDICTION", "Jaipur, Rajasthan, India")
     GRIEVANCE_OFFICER_NAME = os.environ.get("GRIEVANCE_OFFICER_NAME", "")
     GRIEVANCE_OFFICER_EMAIL = os.environ.get("GRIEVANCE_OFFICER_EMAIL", "")
     # Legal pages show a "draft" notice until a lawyer has approved them.
@@ -99,7 +108,7 @@ class DevelopmentConfig(Config):
 class TestingConfig(Config):
     TESTING = True
     SECRET_KEY = "test-secret"
-    SQLALCHEMY_DATABASE_URI = os.environ.get("TEST_DATABASE_URL", "sqlite://")  # CI also runs the tests on PostgreSQL
+    SQLALCHEMY_DATABASE_URI = _normalise_db_url(os.environ.get("TEST_DATABASE_URL", "")) or "sqlite://"  # CI also runs on PostgreSQL
     SQLALCHEMY_ENGINE_OPTIONS = {}
     WTF_CSRF_ENABLED = False
     RATELIMIT_ENABLED = False
@@ -134,7 +143,8 @@ class ProductionConfig(Config):
             problems.append("MAIL_SERVER is required: without it, verification and password-reset emails are never sent")
         if not cls.SITE_URL.startswith("https://"):
             problems.append("SITE_URL must be the public https:// address (used in email links and SEO tags)")
-        for name in ("LEGAL_ENTITY_NAME", "LEGAL_ADDRESS", "LEGAL_JURISDICTION", "GRIEVANCE_OFFICER_NAME", "GRIEVANCE_OFFICER_EMAIL"):
+        # The Grievance Officer falls back to the role title and SUPPORT_EMAIL when not named.
+        for name in ("LEGAL_ENTITY_NAME", "LEGAL_ADDRESS", "LEGAL_JURISDICTION"):
             if not getattr(cls, name):
                 problems.append(f"{name} is required: it appears on the legal and contact pages")
         return problems

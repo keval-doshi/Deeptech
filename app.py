@@ -1,4 +1,4 @@
-"""DeeptechIndia.in Flask application factory.
+"""DeeptechIndia.org Flask application factory.
 
 Development:  flask --app app run --debug
 Production:   gunicorn -c gunicorn.conf.py "app:create_app()"
@@ -11,10 +11,11 @@ from dotenv import load_dotenv
 
 load_dotenv()  # must run before config reads the environment
 
-from flask import Flask, render_template, request, url_for  # noqa: E402
+from flask import Flask, abort, render_template, request, url_for  # noqa: E402
 from flask_login import current_user  # noqa: E402
 from flask_wtf.csrf import CSRFError  # noqa: E402
 from werkzeug.middleware.proxy_fix import ProxyFix  # noqa: E402
+from werkzeug.routing import IntegerConverter  # noqa: E402
 
 from config import CONFIGS  # noqa: E402
 from extensions import csrf, db, limiter, login_manager, migrate  # noqa: E402
@@ -31,6 +32,9 @@ def create_app(config_name=None, overrides=None):
             raise RuntimeError("Unsafe production configuration:\n- " + "\n- ".join(problems))
 
     app = Flask(__name__, instance_relative_config=True)
+    # <int:...> URL parts above the database's integer range made PostgreSQL
+    # fail the lookup with a 500; now they're simply a 404.
+    app.url_map.converters["int"] = _DbIntConverter
     app.config.from_object(config_class)
     app.config.update(overrides or {})
     app.config["ENV_NAME"] = config_name
@@ -59,8 +63,9 @@ def create_app(config_name=None, overrides=None):
 
     @login_manager.user_loader
     def load_user(user_id):
-        user = db.session.get(User, int(user_id)) if str(user_id).isdigit() else None
-        return user if user and user.is_active else None
+        # The id carries a key derived from the password hash, so changing or
+        # resetting the password signs out every other session and device.
+        return User.from_session_id(user_id)
 
     @login_manager.unauthorized_handler
     def unauthorized():
@@ -75,6 +80,25 @@ def create_app(config_name=None, overrides=None):
     _register_context(app)
     _register_error_handlers(app)
 
+    @app.before_request
+    def reject_nul_bytes():
+        # PostgreSQL text can't hold NUL (U+0000): such input crashed the query
+        # with a 500. No legitimate input contains it, so refuse it up front.
+        # The webhook reads its raw, signature-checked body itself; uploaded
+        # file contents are not form values and aren't checked here.
+        if request.endpoint == "payments.webhook":
+            return None
+        if _has_nul(request.path) or _has_nul(request.args.to_dict(flat=False)):
+            abort(400, "The request contains an invalid character.")
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            if request.is_json:
+                values = request.get_json(silent=True)
+            else:
+                values = request.form.to_dict(flat=False)
+            if _has_nul(values):
+                abort(400, "The request contains an invalid character.")
+        return None
+
     @app.after_request
     def security_headers(response):
         if request.path.startswith("/api/"):
@@ -84,6 +108,22 @@ def create_app(config_name=None, overrides=None):
     from commands import register_commands
     register_commands(app)
     return app
+
+
+class _DbIntConverter(IntegerConverter):
+    def __init__(self, map, *args, **kwargs):
+        kwargs.setdefault("max", 2**31 - 1)
+        super().__init__(map, *args, **kwargs)
+
+
+def _has_nul(value):
+    if isinstance(value, str):
+        return "\x00" in value
+    if isinstance(value, dict):
+        return any(_has_nul(k) or _has_nul(v) for k, v in value.items())
+    if isinstance(value, (list, tuple)):
+        return any(_has_nul(v) for v in value)
+    return False
 
 
 def _register_blueprints(app):
@@ -97,10 +137,11 @@ def _register_blueprints(app):
     from routes.investors import bp as investors_bp
     from routes.pages import bp as pages_bp
     from routes.payments import bp as payments_bp
+    from routes.startup_map import bp as startup_map_bp
     from routes.startups import bp as startups_bp
     from routes.team import bp as team_bp
 
-    for blueprint in (startups_bp, auth_bp, categories_bp, funding_bp, investors_bp,
+    for blueprint in (startups_bp, auth_bp, categories_bp, funding_bp, investors_bp, startup_map_bp,
                       dashboard_bp, notifications_bp, team_bp, bidding_bp, payments_bp, admin_bp, pages_bp):
         app.register_blueprint(blueprint)
 
@@ -163,6 +204,7 @@ def _register_context(app):
             "payment_provider": app.config["PAYMENT_PROVIDER"],
             "current_year": date.today().year,
             "support_email": app.config["SUPPORT_EMAIL"],
+            "legal_entity": app.config["LEGAL_ENTITY_NAME"],
             "absolute_url": absolute_url,
             "back_url": back_url,
         }
